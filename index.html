@@ -226,5 +226,301 @@ document.body.appendChild(temp);
 try{await simpleLoad()}
 finally{temp.remove();reservePercent=0}
 };
+  // V3 LANJUTAN WITY FINANCE
+
+// 1. Ringkas tampilan saldo
+const oldHero=$('net').closest('.hero');
+const saldoPanel=$('v3Balance').closest('.panel');
+const saldoGrid=saldoPanel.querySelector('.grid');
+
+saldoGrid.insertAdjacentHTML('afterbegin',`
+<div class="metric">Laba bersih</div>
+`);
+saldoGrid.firstElementChild.appendChild($('net'));
+oldHero.remove();
+
+saldoPanel.prepend($('v3Balance').closest('.hero'));
+$('v3Balance').closest('.hero').style.margin='0 0 12px';
+saldoPanel.querySelector('h2').style.marginTop='12px';
+
+
+// 2. Pengingat expired di beranda
+saldoPanel.insertAdjacentHTML('afterend',`
+<div class="panel">
+<h2>Pengingat pelanggan ♡</h2>
+<div class="expiry-stats">
+<div class="late-exp">
+<strong id="homeExpired">0</strong>Hari ini
+</div>
+<div class="soon-exp">
+<strong id="homeTomorrow">0</strong>Besok
+</div>
+<div class="active-exp">
+<strong id="homeSoon">0</strong>H-2 / H-3
+</div>
+</div>
+<button class="secondary" style="width:100%"
+onclick="go('expiry')">
+Lihat semua expired
+</button>
+</div>
+
+<div class="panel">
+<h2>Garansi pelanggan ♡</h2>
+<div class="grid">
+<div class="metric">Diproses agen
+<strong id="gPending">0</strong></div>
+<div class="metric">Selesai
+<strong id="gDone">0</strong></div>
+</div>
+<button style="width:100%;margin-top:12px"
+onclick="gDialog.showModal()">
+Kelola garansi
+</button>
+</div>
+`);
+
+
+// 3. Pilihan pelanggan lama
+sale.elements.pelanggan.closest('label')
+.insertAdjacentHTML('beforebegin',`
+<label>Pilih pelanggan lama
+<select id="customerPick">
+<option value="">Pelanggan baru</option>
+</select>
+</label>
+`);
+
+$('customerPick').onchange=()=>{
+let r=rows.find(x=>x.id===$('customerPick').value);
+if(!r)return;
+sale.elements.pelanggan.value=r.pelanggan||'';
+sale.elements.whatsapp.value=r.whatsapp||'';
+};
+
+const customerReset=resetSale;
+resetSale=function(){
+customerReset();
+$('customerPick').value='';
+};
+
+
+// 4. Popup garansi pelanggan
+let warranties=[];
+let warrantyEdit=null;
+
+const gDialog=document.createElement('dialog');
+gDialog.style.cssText='width:94%;max-width:480px;border:0;border-radius:20px;padding:16px;background:#faf6ff;color:#49365b;max-height:85vh;overflow:auto';
+
+gDialog.innerHTML=`
+<button class="secondary" style="float:right"
+onclick="gDialog.close()">✕</button>
+
+<h2>Garansi pelanggan ♡</h2>
+<small>Garansi ditangani oleh agen pusat.</small>
+
+<div class="panel">
+<form id="gForm">
+<label>Tanggal pengajuan
+<input name="tanggal" type="date" required>
+</label>
+<label>Pilih riwayat order
+<select id="gCustomer">
+<option value="">Isi manual</option>
+</select>
+</label>
+<label>Nama pelanggan
+<input name="pelanggan" required>
+</label>
+<label>Aplikasi
+<input name="aplikasi" required>
+</label>
+<label>Nomor WhatsApp
+<input name="whatsapp" type="tel">
+</label>
+<label>Status garansi
+<select name="status">
+<option value="Diproses">Diproses agen</option>
+<option value="Selesai">Selesai dikirim</option>
+<option value="Ditolak">Ditolak agen</option>
+</select>
+</label>
+<label>Catatan kendala
+<input name="catatan" placeholder="Contoh: akun logout">
+</label>
+<button>Simpan garansi</button>
+<button type="button" class="secondary"
+id="gReset">Reset</button>
+</form>
+<p id="gMessage"></p>
+</div>
+<h2>Riwayat garansi</h2>
+<div id="gList"></div>
+`;
+
+document.body.appendChild(gDialog);
+
+const gf=$('gForm');
+
+function resetWarranty(){
+warrantyEdit=null;
+gf.reset();
+gf.elements.tanggal.value=day();
+}
+
+$('gReset').onclick=resetWarranty;
+resetWarranty();
+
+$('gCustomer').onchange=()=>{
+let r=rows.find(x=>x.id===$('gCustomer').value);
+if(!r)return;
+for(let k of ['pelanggan','aplikasi','whatsapp']){
+gf.elements[k].value=r[k]||'';
+}
+};
+
+function renderWarranty(){
+$('gPending').textContent=warranties.filter(
+r=>r.status==='Diproses').length;
+
+$('gDone').textContent=warranties.filter(
+r=>r.status==='Selesai').length;
+
+$('gList').innerHTML=warranties.slice()
+.sort((a,b)=>b.tanggal.localeCompare(a.tanggal))
+.map(r=>`
+<div class="expiry-card">
+<b>${esc(r.pelanggan)}</b>
+<p>${esc(r.aplikasi)}</p>
+<small>${esc(r.tanggal)}</small>
+<p>${esc(r.catatan||'')}</p>
+<span class="expiry-chip ${
+r.status==='Selesai'?'active-exp':
+r.status==='Ditolak'?'late-exp':'soon-exp'
+}">${esc(r.status)}</span>
+<div class="row" style="margin-top:12px">
+<button class="secondary"
+data-gedit="${esc(r.id)}">Edit</button>
+<button class="danger"
+data-gdelete="${esc(r.id)}">Hapus</button>
+</div>
+</div>
+`).join('')||'<p>Belum ada pengajuan garansi.</p>';
+}
+
+async function loadWarranty(){
+if(local)return;
+warranties=await fetchExtra('garansi');
+renderWarranty();
+}
+
+gf.onsubmit=async e=>{
+e.preventDefault();
+if(local)return;
+let btn=gf.querySelector('button');
+btn.disabled=true;
+try{
+let d=Object.fromEntries(new FormData(gf));
+let t=db.from('garansi');
+let result=await(warrantyEdit?
+t.update(d).eq('id',warrantyEdit):
+t.insert({...d,biaya:0}));
+if(result.error)throw result.error;
+resetWarranty();
+await loadWarranty();
+$('gMessage').textContent='Garansi berhasil disimpan.';
+}catch(err){
+$('gMessage').textContent=err.message;
+}finally{
+btn.disabled=false;
+}
+};
+
+document.addEventListener('click',async e=>{
+let b=e.target.closest('[data-gedit],[data-gdelete]');
+if(!b||local)return;
+try{
+if(b.dataset.gedit){
+let r=warranties.find(x=>x.id===b.dataset.gedit);
+warrantyEdit=r.id;
+for(let el of gf.elements){
+if(el.name)el.value=r[el.name]??'';
+}
+gf.scrollIntoView({behavior:'smooth'});
+}else if(confirm('Hapus riwayat garansi ini?')){
+let {error}=await db.from('garansi')
+.delete().eq('id',b.dataset.gdelete);
+if(error)throw error;
+resetWarranty();
+await loadWarranty();
+}
+}catch(err){
+$('gMessage').textContent=err.message;
+}
+});
+
+
+// 5. Perbarui data otomatis
+function renderExtras(){
+let renewed=new Set(rows.map(r=>r.repeat_of).filter(Boolean));
+let active=rows.filter(r=>r.expired&&!renewed.has(r.id));
+
+$('homeExpired').textContent=active.filter(
+r=>expiryDays(r)===0).length;
+
+$('homeTomorrow').textContent=active.filter(
+r=>expiryDays(r)===1).length;
+
+$('homeSoon').textContent=active.filter(
+r=>expiryDays(r)>=2&&expiryDays(r)<=3).length;
+
+let unique=new Map();
+
+rows.slice().sort((a,b)=>b.tanggal.localeCompare(a.tanggal))
+.forEach(r=>{
+if(!r.pelanggan?.trim())return;
+let key=r.pelanggan.trim().toLowerCase()+'|'+
+(r.whatsapp||'').replace(/\D/g,'');
+if(!unique.has(key))unique.set(key,r);
+});
+
+let selected=$('customerPick').value;
+
+$('customerPick').innerHTML=
+'<option value="">Pelanggan baru</option>'+
+[...unique.values()].sort((a,b)=>
+a.pelanggan.localeCompare(b.pelanggan))
+.map(r=>`<option value="${esc(r.id)}">
+${esc(r.pelanggan)} · ${esc(r.whatsapp||'Tanpa WA')}
+</option>`).join('');
+
+$('customerPick').value=selected;
+
+let gs=$('gCustomer').value;
+$('gCustomer').innerHTML=
+'<option value="">Isi manual</option>'+
+rows.filter(r=>r.pelanggan).map(r=>
+`<option value="${esc(r.id)}">
+${esc(r.pelanggan)} · ${esc(r.aplikasi)}
+</option>`).join('');
+
+$('gCustomer').value=gs;
+renderWarranty();
+}
+
+const extrasRender=render;
+render=function(){
+extrasRender();
+renderExtras();
+};
+
+$('month').onchange=render;
+
+const extrasLoad=load;
+load=async function(){
+await extrasLoad();
+try{await loadWarranty()}
+catch(err){msg('Garansi: '+err.message)}
+};
 $('connect').requestSubmit();
 </script></body></html>
