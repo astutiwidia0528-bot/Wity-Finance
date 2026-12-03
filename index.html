@@ -33,6 +33,142 @@ let f=$('expiryFilter').value,q=$('expirySearch').value.toLowerCase().trim();let
 $('expiryList').innerHTML=list.map(r=>{let n=expiryDays(r),k=status(r),label=n<0?'Expired '+(-n)+' hari':n===0?'Expired hari ini':n+' hari lagi';return `<div class="expiry-card"><b>${esc(r.aplikasi)}</b><p>${esc(r.pelanggan||'Tanpa nama')}</p><small>Expired: ${esc(r.expired)}</small><p><span class="expiry-chip ${k}-exp">${f==='history'?'Sudah order ulang':label}</span></p>${f==='history'?'':`<div class="row"><button class="secondary" data-repeat="${esc(r.id)}">Order Ulang</button><button class="wa" data-wa="${esc(r.id)}">WhatsApp</button></div>`}</div>`}).join('')||'<p>Tidak ada data sesuai filter.</p>'}
 $('expirySearch').oninput=renderExpiry;$('expiryFilter').onchange=renderExpiry;
 document.addEventListener('click',e=>{let b=e.target.closest('[data-repeat],[data-wa]');if(!b)return;let r=rows.find(x=>x.id===(b.dataset.repeat||b.dataset.wa));if(!r)return;if(b.dataset.repeat){resetSale();let p=products.find(x=>x.aplikasi===r.aplikasi&&x.supplier===r.supplier)||products.find(x=>x.aplikasi===r.aplikasi);for(let k of ['aplikasi','supplier','modal','harga_jual'])sale.elements[k].value=(p||r)[k]??'';for(let k of ['pelanggan','whatsapp','jumlah','pembayaran'])sale.elements[k].value=r[k]??'';sale.elements.repeat_of.value=r.id;sale.elements.status.value='Belum lunas';if(p)$('productPick').value=p.id;let duration=Number(p?.durasi)||Math.round((Date.parse(r.expired)-Date.parse(r.tanggal))/86400000);if(duration>0)sale.elements.expired.value=datePlus(day(),duration);$('saleTitle').textContent='Order Ulang — transaksi baru';preview();go('salesPage');msg('Periksa harga, pembayaran dan tanggal sebelum menyimpan.');}else{let phone=r.whatsapp||prompt('Masukkan nomor WhatsApp pelanggan (08… atau 62…)');if(!phone)return;phone=phone.replace(/[^0-9]/g,'');if(phone.startsWith('0'))phone='62'+phone.slice(1);if(!/^\d{8,15}$/.test(phone)){msg('Nomor WhatsApp tidak valid.');return}let n=expiryDays(r),text=`Hii bestie! 💗 Masa aktif ${r.aplikasi} kamu ${n<0?'sudah habis':n===0?'habis hari ini':'tinggal '+n+' hari lagi'} nih (expired ${r.expired}). Mau order lagi, kak? ✨`;window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(text),'_blank','noopener,noreferrer')}});
+// V3 SALDO DAN PENARIKAN
+let withdrawals=[],reservePercent=10;
 
+$('home').querySelector('.hero').insertAdjacentHTML('afterend',`
+<div class="panel">
+<h2>Saldo keuangan ♡</h2>
+<small>Perhitungan berdasarkan periode laporan</small>
+<div class="grid">
+<div class="metric">Cadangan garansi
+<strong id="v3Reserve">Rp0</strong></div>
+<div class="metric">Sudah ditarik
+<strong id="v3Withdraw">Rp0</strong></div>
+</div>
+<div class="hero" style="margin-top:10px">
+<small>Keuntungan tersedia</small>
+<strong id="v3Balance">Rp0</strong>
+</div>
+<form id="reserveForm" style="margin-top:14px">
+<label>Cadangan garansi (%)
+<input id="reserveInput" type="number" min="0" max="100" required>
+</label>
+<button>Simpan pengaturan</button>
+</form>
+</div>
+
+<div class="panel">
+<h2>Penarikan keuntungan</h2>
+<form id="withdrawForm">
+<label>Tanggal
+<input name="tanggal" type="date" required>
+</label>
+<label>Nominal penarikan
+<input name="nominal" type="number" min="1" required>
+</label>
+<label>Catatan
+<input name="catatan" placeholder="Keperluan pribadi">
+</label>
+<button>Simpan penarikan</button>
+</form>
+<h2>Riwayat penarikan</h2>
+<div id="withdrawList"></div>
+</div>
+`);
+
+const loadV2=load;
+load=async function(){
+if(!local){
+let [w,s]=await Promise.all([
+fetchExtra('penarikan'),
+db.from('pengaturan').select('*')
+]);
+if(s.error)throw s.error;
+withdrawals=w;
+reservePercent=Number(s.data[0]?.persen_garansi??10);
+}
+$('reserveInput').value=reservePercent;
+$('withdrawForm').elements.tanggal.value=day();
+await loadV2();
+};
+
+function renderFinanceV3(){
+let a=filtered(rows),b=filtered(expenses);
+let net=a.reduce((s,r)=>s+profit(r),0)
+-b.reduce((s,r)=>s+Number(r.nominal),0);
+let reserve=Math.round(Math.max(0,net)*reservePercent/100);
+let w=filtered(withdrawals);
+let total=w.reduce((s,r)=>s+Number(r.nominal),0);
+
+$('v3Reserve').textContent=rp(reserve);
+$('v3Withdraw').textContent=rp(total);
+$('v3Balance').textContent=rp(net-reserve-total);
+
+$('withdrawList').innerHTML=w.map(r=>`
+<div class="entry">
+<b>${rp(r.nominal)}</b>
+<p>${esc(r.tanggal)} · ${esc(r.catatan||'Penarikan pribadi')}</p>
+<button class="danger" data-wdelete="${esc(r.id)}">Hapus</button>
+</div>
+`).join('')||'<p>Belum ada penarikan.</p>';
+}
+
+const renderV3Base=render;
+render=function(){
+renderV3Base();
+renderFinanceV3();
+};
+$('month').onchange=render;
+
+$('reserveForm').onsubmit=async e=>{
+e.preventDefault();
+if(local)return;
+let btn=e.currentTarget.querySelector('button');
+btn.disabled=true;
+try{
+let persen=Number($('reserveInput').value);
+let {data,error}=await db.auth.getUser();
+if(error)throw error;
+let result=await db.from('pengaturan').upsert({
+owner_id:data.user.id,
+persen_garansi:persen
+});
+if(result.error)throw result.error;
+await load();
+msg('Pengaturan berhasil disimpan.');
+}catch(err){msg(err.message)}
+finally{btn.disabled=false}
+};
+
+$('withdrawForm').onsubmit=async e=>{
+e.preventDefault();
+if(local)return;
+let f=e.currentTarget,btn=f.querySelector('button');
+btn.disabled=true;
+try{
+let d=Object.fromEntries(new FormData(f));
+d.nominal=Number(d.nominal);
+let {error}=await db.from('penarikan').insert(d);
+if(error)throw error;
+f.reset();
+await load();
+msg('Penarikan berhasil disimpan.');
+}catch(err){msg(err.message)}
+finally{btn.disabled=false}
+};
+
+document.addEventListener('click',async e=>{
+let b=e.target.closest('[data-wdelete]');
+if(!b||local)return;
+if(!confirm('Hapus catatan penarikan ini?'))return;
+try{
+let {error}=await db.from('penarikan')
+.delete().eq('id',b.dataset.wdelete);
+if(error)throw error;
+await load();
+msg('Penarikan berhasil dihapus.');
+}catch(err){msg(err.message)}
+});
 $('connect').requestSubmit();
 </script></body></html>
