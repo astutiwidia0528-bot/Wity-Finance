@@ -1293,5 +1293,311 @@ if(!demo){
 $('mode').textContent='Database terhubung';
 }
 };
+  // WITY FINANCE V5 FINAL DESIGN
+
+const finalStyle=document.createElement('style');
+
+finalStyle.textContent=`
+/* Form popup dua kolom */
+.final-form{
+display:grid;
+grid-template-columns:repeat(2,minmax(0,1fr));
+gap:8px;
+}
+.final-form>label{
+min-width:0;
+}
+.final-form>.full{
+grid-column:1/-1;
+}
+.final-form input,
+.final-form select{
+width:100%;
+min-width:0;
+max-width:100%;
+font-size:16px;
+padding:7px 8px;
+min-height:36px;
+border-radius:8px;
+}
+.final-form label{
+font-size:11px;
+font-weight:600;
+gap:4px;
+}
+.final-form>.row{
+grid-column:1/-1;
+}
+.final-form>.row button{
+padding:9px;
+}
+.final-form .metric{
+grid-column:1/-1;
+display:flex;
+justify-content:space-between;
+align-items:center;
+padding:10px;
+background:#f0e4fc;
+color:#75479b;
+}
+.final-form .metric strong{
+margin:0;
+font-size:17px;
+}
+dialog{
+width:94%!important;
+max-width:460px!important;
+padding:9px!important;
+border-radius:16px!important;
+}
+dialog .panel{
+padding:10px;
+margin:4px 0;
+}
+dialog h2{
+font-size:15px;
+margin:4px 0 12px;
+padding-right:32px;
+}
+dialog .compact-close{
+min-width:32px;
+}
+input[type=date],
+input[type=month]{
+width:100%;
+max-width:100%;
+min-width:0;
+box-sizing:border-box;
+-webkit-appearance:none;
+appearance:none;
+}
+input[type=date]::-webkit-date-and-time-value,
+input[type=month]::-webkit-date-and-time-value{
+min-width:0;
+text-align:left;
+}
+.ultra-period label{
+grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+}
+.ultra-report{
+grid-template-columns:repeat(2,minmax(0,1fr));
+}
+#summary>.grid{
+grid-template-columns:repeat(3,minmax(0,1fr));
+gap:5px;
+}
+#summary>.grid .metric{
+padding:7px 5px;
+}
+#summary>.grid .metric strong{
+font-size:clamp(11px,3.3vw,15px);
+}
+#summary .hero{
+padding:13px;
+}
+#summary .hero strong{
+font-size:25px;
+}
+#finalToast{
+position:fixed;
+top:14px;
+left:50%;
+transform:translateX(-50%);
+width:90%;
+max-width:420px;
+padding:12px;
+border-radius:12px;
+font-size:13px;
+font-weight:600;
+z-index:99999;
+box-shadow:0 4px 20px #49365b20;
+}
+.final-toast-success{
+background:#e1f3e5;
+color:#286d45;
+}
+.final-toast-error{
+background:#ffe4ed;
+color:#a43e65;
+}
+`;
+
+document.head.appendChild(finalStyle);
+
+
+// SUSUN FORM PENJUALAN
+function finalField(form,name){
+return form.elements[name].closest('label');
+}
+
+const finalSaleFields=[
+finalField(sale,'tanggal'),
+finalField(sale,'expired'),
+$('productPick').closest('label'),
+finalField(sale,'aplikasi'),
+$('customerPick').closest('label'),
+finalField(sale,'pelanggan'),
+finalField(sale,'whatsapp'),
+finalField(sale,'supplier'),
+finalField(sale,'modal'),
+finalField(sale,'harga_jual'),
+finalField(sale,'jumlah'),
+finalField(sale,'pembayaran'),
+finalField(sale,'status'),
+finalField(sale,'catatan')
+];
+
+const finalSalePreview=$('preview').closest('.metric');
+const finalSaleButtons=sale.querySelector('.row');
+
+finalSaleFields.forEach(el=>sale.appendChild(el));
+
+sale.appendChild(finalSalePreview);
+sale.appendChild(finalSaleButtons);
+
+sale.querySelectorAll(':scope > .grid')
+.forEach(el=>{
+if(!el.children.length)el.remove();
+});
+
+sale.classList.add('final-form');
+
+$('productPick').closest('label').classList.add('full');
+
+finalField(sale,'aplikasi').classList.add('full');
+
+$('productPick').closest('label').firstChild.textContent='Master produk';
+
+$('customerPick').closest('label').firstChild.textContent='Pelanggan lama';
+
+finalField(sale,'tanggal').firstChild.textContent='Tanggal order';
+
+finalField(sale,'expired').firstChild.textContent='Tanggal expired';
+
+finalField(sale,'whatsapp').firstChild.textContent='WhatsApp';
+
+finalField(sale,'modal').firstChild.textContent='Modal (Rp)';
+
+finalField(sale,'harga_jual').firstChild.textContent='Harga jual (Rp)';
+
+finalSalePreview.firstChild.textContent='Estimasi keuntungan ';
+
+finalSaleButtons.querySelector('button').textContent='Simpan';
+
+finalSaleButtons.querySelector('button[type=button]').textContent='Batal';
+
+
+// SUSUN FORM MASTER PRODUK
+const finalProductButtons=pf.querySelector('.row');
+
+[
+finalField(pf,'aplikasi'),
+finalField(pf,'supplier'),
+finalField(pf,'durasi'),
+finalField(pf,'modal'),
+finalField(pf,'harga_jual')
+].forEach(el=>pf.appendChild(el));
+
+pf.querySelectorAll(':scope > .grid')
+.forEach(el=>{
+if(!el.children.length)el.remove();
+});
+
+pf.classList.add('final-form');
+
+finalField(pf,'aplikasi').classList.add('full');
+
+finalField(pf,'durasi').firstChild.textContent='Durasi (hari)';
+
+finalField(pf,'modal').firstChild.textContent='Modal (Rp)';
+
+finalField(pf,'harga_jual').firstChild.textContent='Harga jual (Rp)';
+
+pf.insertAdjacentHTML('beforeend',`
+<div class="metric">
+Untung per unit
+<strong id="productProfitPreview">Rp0</strong>
+</div>
+`);
+
+pf.appendChild(finalProductButtons);
+
+function finalProductProfit(){
+$('productProfitPreview').textContent=rp(
+Number(pf.elements.harga_jual.value||0)
+-Number(pf.elements.modal.value||0)
+);
+}
+
+pf.addEventListener('input',finalProductProfit);
+
+const finalResetProduct=resetProduct;
+
+resetProduct=function(){
+finalResetProduct();
+finalProductProfit();
+};
+
+document.addEventListener('click',e=>{
+if(e.target.closest('[data-pe]')){
+finalProductProfit();
+}
+});
+
+
+// NOTIFIKASI OTOMATIS
+const finalToast=document.createElement('div');
+finalToast.id='finalToast';
+finalToast.hidden=true;
+finalToast.setAttribute('role','status');
+document.body.appendChild(finalToast);
+
+let finalToastTimer;
+
+msg=function(s){
+clearTimeout(finalToastTimer);
+
+$('message').textContent='';
+
+if(!s){
+finalToast.hidden=true;
+return;
+}
+
+let success=/berhasil/i.test(s);
+
+finalToast.className=success?
+'final-toast-success':'final-toast-error';
+
+finalToast.textContent=(success?'✓ ':'')+s;
+
+let activeDialog=document.querySelector('dialog[open]');
+
+(activeDialog||document.body).appendChild(finalToast);
+
+finalToast.hidden=false;
+
+if(success){
+finalToastTimer=setTimeout(()=>{
+finalToast.hidden=true;
+},3000);
+}
+};
+
+finalToast.onclick=()=>{
+finalToast.hidden=true;
+};
+
+
+// PERBAIKI POPUP EDIT DAN ORDER ULANG
+document.addEventListener('click',e=>{
+if(e.target.closest('[data-repeat]')){
+if(!cSale.open)cSale.showModal();
+}
+});
+
+
+// PREVIEW KEUNTUNGAN PRODUK
+finalProductProfit();
 $('connect').requestSubmit();
 </script></body></html>
