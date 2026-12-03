@@ -522,5 +522,335 @@ await extrasLoad();
 try{await loadWarranty()}
 catch(err){msg('Garansi: '+err.message)}
 };
+  // WITY FINANCE V4 COMPACT EDITION
+const compactStyle=document.createElement('style');
+compactStyle.textContent=`
+body{font-size:13px}
+main{padding:10px 10px 75px}
+header{gap:8px;margin-bottom:10px}
+header h1{font-size:21px}
+header small{font-size:10px}
+.avatar{width:40px;height:40px;border-radius:13px}
+.avatar svg{width:38px;height:38px}
+.panel{
+padding:10px;
+margin:7px 0;
+border-radius:13px;
+}
+h2{font-size:14px;margin:4px 0 8px}
+p{margin:6px 0;line-height:1.4}
+small{font-size:11px}
+label{font-size:11px;gap:4px}
+form{gap:8px}
+input,select{
+padding:7px 9px;
+font-size:16px;
+border-radius:8px;
+min-height:36px;
+}
+button{
+font-size:12px;
+padding:8px 10px;
+border-radius:9px;
+min-height:34px;
+}
+.grid{gap:6px}
+.metric{padding:9px;border-radius:10px;font-size:11px}
+.metric strong{font-size:15px;margin-top:3px}
+.hero{padding:14px;border-radius:14px}
+.hero strong{font-size:25px;margin:4px 0}
+.hero small{font-size:11px}
+#home>.panel.grid{
+grid-template-columns:repeat(3,minmax(0,1fr));
+}
+#home>.panel.grid .metric{
+padding:7px 5px;
+}
+#home>.panel.grid strong{
+font-size:clamp(11px,3.4vw,16px);
+}
+.entry{padding:8px 0}
+.entry b{font-size:13px}
+.entry p{font-size:12px;margin:4px 0}
+.entry .row{gap:5px}
+.entry .row button{
+font-size:11px;
+padding:6px 10px;
+}
+.expiry-card{
+padding:9px;
+margin:7px 0;
+border-radius:11px;
+}
+.expiry-card p{margin:4px 0}
+.expiry-chip{font-size:10px;padding:4px 8px}
+.expiry-stats{gap:5px;margin:8px 0}
+.expiry-stats div{padding:6px 3px;font-size:10px}
+.expiry-stats strong{font-size:18px}
+.expiry-card .row button{font-size:11px}
+.nav{padding:5px 3px max(5px,env(safe-area-inset-bottom))}
+.nav button{font-size:10px;padding:6px 2px}
+.notice{font-size:10px;padding:6px}
+.bar{height:7px}
+dialog{
+width:94%!important;
+max-width:460px!important;
+max-height:85vh!important;
+padding:10px!important;
+border:0;
+border-radius:15px!important;
+background:#faf6ff;
+color:#49365b;
+overflow:auto;
+}
+dialog::backdrop{background:#30203e80}
+dialog .panel{box-shadow:none}
+.compact-head{
+display:flex;
+align-items:center;
+justify-content:space-between;
+gap:8px;
+margin-bottom:8px;
+}
+.compact-head h2{margin:0}
+.compact-close{float:right}
+#productList .entry .grid{
+grid-template-columns:repeat(2,minmax(0,1fr));
+}
+#productList .metric{padding:6px}
+#summary .metric strong{font-size:16px}
+.compact-saldo .metric{
+background:#ffffff20!important;
+color:white;
+}
+.compact-saldo .metric strong{
+font-size:16px;
+}
+.compact-saldo button{
+background:#ffffff25;
+color:white;
+}
+.compact-saldo #v3Balance{
+font-size:27px;
+}
+`;
+document.head.appendChild(compactStyle);
+
+
+// 1. Saldo beranda dalam satu kartu
+const cSaldo=$('v3Balance').closest('.panel');
+const cHero=$('v3Balance').closest('.hero');
+const cGrid=cSaldo.querySelector('.grid');
+const cTarik=cSaldo.querySelector('button');
+
+cHero.classList.add('compact-saldo');
+cHero.appendChild(cGrid);
+
+if(cTarik)cHero.appendChild(cTarik);
+
+const cTitle=cSaldo.querySelector('h2');
+if(cTitle)cTitle.hidden=true;
+
+cSaldo.style.padding='0';
+cSaldo.style.background='transparent';
+cSaldo.style.border='0';
+cSaldo.style.boxShadow='none';
+cHero.style.margin='0';
+
+
+// 2. Buat form tambah/edit menjadi popup
+function compactPopup(page,formId,title,buttonText){
+let section=$(page);
+let form=$(formId);
+let panel=form.closest('.panel');
+let dialog=document.createElement('dialog');
+
+dialog.innerHTML=`
+<button type="button"
+class="secondary compact-close">✕</button>
+`;
+
+document.body.appendChild(dialog);
+dialog.appendChild(panel);
+
+dialog.querySelector('.compact-close')
+.onclick=()=>dialog.close();
+
+let listPanel=section.querySelector('.panel');
+let heading=listPanel.querySelector('h2');
+
+let head=document.createElement('div');
+head.className='compact-head';
+
+heading.textContent=title;
+listPanel.prepend(head);
+head.appendChild(heading);
+
+let btn=document.createElement('button');
+btn.textContent=buttonText;
+head.appendChild(btn);
+
+btn.onclick=()=>{
+if(formId==='saleForm')resetSale();
+if(formId==='productForm')resetProduct();
+if(formId==='expenseForm')resetExpense();
+if(!dialog.open)dialog.showModal();
+};
+
+return dialog;
+}
+
+const cProduct=compactPopup(
+'products','productForm',
+'Master produk ♡','＋ Produk'
+);
+
+const cSale=compactPopup(
+'salesPage','saleForm',
+'Penjualan ♡','＋ Transaksi'
+);
+
+const cExpense=compactPopup(
+'expensesPage','expenseForm',
+'Pengeluaran ♡','＋ Biaya'
+);
+
+
+// 3. Hubungkan tombol edit dan order ulang
+document.addEventListener('click',e=>{
+let b=e.target.closest(
+'[data-edit],[data-pe],[data-repeat]'
+);
+if(!b)return;
+
+let d=null;
+
+if(b.hasAttribute('data-pe'))d=cProduct;
+
+if(b.hasAttribute('data-repeat'))d=cSale;
+
+if(b.dataset.type==='transaksi')d=cSale;
+
+if(b.dataset.type==='pengeluaran')d=cExpense;
+
+if(d&&!d.open)d.showModal();
+});
+
+const cResetSale=resetSale;
+resetSale=function(){
+cResetSale();
+if(cSale.open)cSale.close();
+};
+
+const cResetProduct=resetProduct;
+resetProduct=function(){
+cResetProduct();
+if(cProduct.open)cProduct.close();
+};
+
+const cResetExpense=resetExpense;
+resetExpense=function(){
+cResetExpense();
+if(cExpense.open)cExpense.close();
+};
+
+let cHomeAdd=$('home').querySelector(
+'button[onclick="go(\'salesPage\')"]'
+);
+
+if(cHomeAdd){
+cHomeAdd.onclick=()=>{
+resetSale();
+go('salesPage');
+cSale.showModal();
+};
+}
+
+
+// 4. Pencarian master produk
+$('productList').insertAdjacentHTML(
+'beforebegin',`
+<input id="compactProductSearch"
+placeholder="Cari aplikasi..."
+style="margin-bottom:6px">
+`
+);
+
+function compactProductFilter(){
+let q=$('compactProductSearch')
+.value.toLowerCase().trim();
+
+$('productList').querySelectorAll('.entry')
+.forEach(el=>{
+el.hidden=!el.textContent.toLowerCase().includes(q);
+});
+}
+
+$('compactProductSearch').oninput=
+compactProductFilter;
+
+
+// 5. Filter status pembayaran
+$('search').insertAdjacentHTML('afterend',`
+<select id="compactPaymentFilter"
+style="margin-top:6px">
+<option value="all">Semua pembayaran</option>
+<option value="paid">Lunas</option>
+<option value="unpaid">Belum lunas</option>
+</select>
+`);
+
+function compactPaymentFilter(){
+let f=$('compactPaymentFilter').value;
+
+$('salesList').querySelectorAll('.entry')
+.forEach(el=>{
+let unpaid=!!el.querySelector('[data-paid]');
+el.hidden=!(
+f==='all'||
+(f==='paid'&&!unpaid)||
+(f==='unpaid'&&unpaid)
+);
+});
+}
+
+$('compactPaymentFilter').onchange=
+compactPaymentFilter;
+
+
+// 6. Total pengeluaran
+$('expensesList').insertAdjacentHTML(
+'beforebegin',`
+<div class="metric" style="margin:6px 0">
+Total pengeluaran periode ini
+<strong id="compactExpenseTotal">Rp0</strong>
+</div>
+`
+);
+
+
+// 7. Ringkas target cuan
+$('targetForm').style.display='grid';
+$('targetForm').style.gridTemplateColumns='1fr auto';
+$('targetForm').style.alignItems='end';
+
+
+// 8. Perbarui tampilan compact
+const cRender=render;
+
+render=function(){
+cRender();
+compactProductFilter();
+compactPaymentFilter();
+
+$('compactExpenseTotal').textContent=rp(
+filtered(expenses).reduce(
+(s,r)=>s+Number(r.nominal),0
+)
+);
+};
+
+$('month').onchange=render;
+$('search').oninput=render;
 $('connect').requestSubmit();
 </script></body></html>
