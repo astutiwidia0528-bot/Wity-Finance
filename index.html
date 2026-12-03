@@ -852,5 +852,446 @@ filtered(expenses).reduce(
 
 $('month').onchange=render;
 $('search').oninput=render;
+  // WITY FINANCE V5 ULTRA COMPACT
+
+const ultraStyle=document.createElement('style');
+
+ultraStyle.textContent=`
+body{
+font-size:12px;
+background:#faf6ff;
+}
+main{
+padding:8px 9px 65px;
+}
+header{
+gap:7px;
+margin-bottom:5px;
+}
+header h1{
+font-size:19px;
+}
+header small{
+font-size:10px;
+}
+.avatar{
+width:34px;
+height:34px;
+border-radius:10px;
+}
+.avatar svg{
+width:32px;
+height:32px;
+}
+#logout{
+font-size:11px;
+padding:6px 10px;
+}
+#mode{
+background:transparent;
+color:#398259;
+font-size:10px;
+padding:2px 0 5px;
+}
+#mode::before{
+content:'● ';
+}
+#message:empty{
+display:none;
+}
+.panel{
+padding:9px;
+margin:6px 0;
+border-radius:12px;
+}
+h2{
+font-size:13px;
+margin:2px 0 7px;
+}
+p{
+margin:4px 0;
+}
+small{
+font-size:10px;
+}
+.grid{
+gap:5px;
+}
+.metric{
+padding:7px;
+border-radius:8px;
+font-size:10px;
+}
+.metric strong{
+font-size:14px;
+margin-top:3px;
+}
+button{
+padding:6px 9px;
+font-size:11px;
+min-height:32px;
+border-radius:8px;
+}
+input,select{
+font-size:16px;
+padding:5px 7px;
+min-height:34px;
+width:100%;
+min-width:0;
+}
+label{
+min-width:0;
+font-size:10px;
+}
+input[type=month],
+input[type=date]{
+display:block;
+width:100%;
+min-width:0;
+max-width:100%;
+box-sizing:border-box;
+}
+input[type=date]::-webkit-date-and-time-value,
+input[type=month]::-webkit-date-and-time-value{
+text-align:left;
+}
+.ultra-period label{
+display:grid;
+grid-template-columns:1fr minmax(0,55%);
+align-items:center;
+gap:6px;
+}
+.ultra-period input{
+font-size:13px;
+}
+.compact-saldo{
+padding:11px;
+}
+.compact-saldo #v3Balance{
+font-size:25px;
+}
+.compact-saldo .metric{
+padding:6px;
+}
+.compact-saldo .metric strong{
+font-size:14px;
+}
+.compact-saldo button{
+margin-top:6px!important;
+}
+.ultra-note{
+font-size:9px;
+display:block;
+margin-top:3px;
+}
+#home>.panel.grid{
+grid-template-columns:repeat(3,minmax(0,1fr));
+}
+#home>.panel.grid .metric{
+padding:7px 5px;
+}
+.expiry-stats{
+margin:5px 0;
+gap:4px;
+}
+.expiry-stats div{
+padding:5px 2px;
+font-size:10px;
+}
+.expiry-stats strong{
+font-size:17px;
+}
+.entry{
+padding:7px 0;
+}
+.entry b{
+font-size:12px;
+}
+.entry p{
+font-size:11px;
+}
+#productList .entry{
+background:#f7effc;
+border:0;
+border-radius:9px;
+padding:8px;
+margin:6px 0;
+}
+#productList .entry .grid{
+grid-template-columns:repeat(3,minmax(0,1fr));
+gap:4px;
+}
+#productList .metric{
+padding:5px;
+}
+#productList .metric strong{
+font-size:12px;
+overflow-wrap:anywhere;
+}
+.ultra-actions{
+display:flex;
+justify-content:flex-end;
+gap:4px;
+}
+.ultra-actions button{
+flex:none!important;
+padding:5px 9px;
+}
+.expiry-card{
+padding:8px;
+margin:5px 0;
+border-radius:9px;
+}
+.expiry-card p{
+margin:3px 0;
+}
+.expiry-card .row{
+justify-content:flex-end;
+gap:4px;
+}
+.expiry-card .row button{
+flex:0 1 auto;
+font-size:10px;
+padding:5px 9px;
+}
+.expiry-chip{
+font-size:10px;
+padding:3px 6px;
+}
+.ultra-filter{
+display:grid;
+grid-template-columns:1fr 100px;
+gap:5px;
+align-items:end;
+}
+.ultra-filter select{
+font-size:12px;
+}
+.ultra-report{
+display:grid;
+grid-template-columns:1fr 1fr;
+gap:6px;
+}
+.ultra-report>*{
+min-width:0;
+}
+.ultra-report select,
+.ultra-report input{
+font-size:13px;
+}
+#summary .hero{
+padding:11px;
+margin:7px 0;
+}
+#summary .hero strong{
+font-size:23px;
+}
+.nav{
+padding:4px 2px max(4px,env(safe-area-inset-bottom));
+}
+.nav button{
+font-size:9px;
+padding:5px 2px;
+border-radius:9px;
+}
+dialog .panel{
+padding:8px;
+}
+`;
+
+document.head.appendChild(ultraStyle);
+
+
+// HEADER DAN PERIODE
+if(!local){
+$('mode').textContent='Database terhubung';
+}
+
+const uPeriod=$('month').closest('.panel');
+uPeriod.classList.add('ultra-period');
+
+const uGo=go;
+
+go=function(p){
+uGo(p);
+uPeriod.hidden=['products','expiry'].includes(p);
+};
+
+const uNote=cSaldo.querySelector(':scope > small');
+
+if(uNote){
+uNote.classList.add('ultra-note');
+}
+
+
+// POSISI STATISTIK BERANDA
+const uStats=$('home').querySelector(
+':scope > .panel.grid'
+);
+
+if(uStats){
+cSaldo.after(uStats);
+}
+
+
+// RINGKAS PENGINGAT DAN GARANSI
+const uReminder=$('homeExpired').closest('.panel');
+const uWarranty=$('gPending').closest('.panel');
+
+function ultraPanelHead(panel,buttonText){
+let h=panel.querySelector('h2');
+let b=panel.querySelector('button');
+if(!h||!b)return;
+
+let head=document.createElement('div');
+head.className='compact-head';
+
+panel.prepend(head);
+head.append(h,b);
+
+b.textContent=buttonText;
+b.style.cssText='font-size:10px;padding:5px 8px';
+}
+
+ultraPanelHead(uReminder,'Lihat →');
+ultraPanelHead(uWarranty,'Kelola →');
+
+
+// FILTER EXPIRED SEJAJAR
+const uFilter=document.createElement('div');
+uFilter.className='ultra-filter';
+
+$('expirySearch').before(uFilter);
+uFilter.appendChild($('expirySearch'));
+uFilter.appendChild(
+$('expiryFilter').closest('label')
+);
+
+
+// FILTER LAPORAN SEJAJAR
+const uReport=document.createElement('div');
+uReport.className='ultra-report';
+
+$('reportKind').closest('label').before(uReport);
+
+uReport.append(
+$('reportKind').closest('label'),
+$('reportDate').closest('label')
+);
+
+
+// TAMPILAN PRODUK TIGA KOLOM
+function ultraProducts(){
+$('productList').querySelectorAll('.entry')
+.forEach(el=>{
+let grid=el.querySelector('.grid');
+let profitLine=grid?.nextElementSibling;
+
+if(grid&&grid.children.length===2&&
+profitLine?.tagName==='P'){
+
+let profitValue=profitLine.querySelector('b');
+
+if(profitValue){
+let m=document.createElement('div');
+m.className='metric';
+
+let s=document.createElement('strong');
+s.textContent=profitValue.textContent;
+
+m.append('Untung',s);
+grid.appendChild(m);
+
+profitLine.remove();
+}
+}
+});
+}
+
+
+// TOMBOL EDIT DAN HAPUS
+function ultraActions(){
+
+document.querySelectorAll(
+'#productList .entry .row,'+
+'#salesList .entry .row,'+
+'#expensesList .entry .row'
+).forEach(el=>{
+el.classList.add('ultra-actions');
+
+el.querySelectorAll(
+'[data-edit],[data-pe]'
+).forEach(b=>{
+b.textContent='✎';
+b.title='Edit';
+b.setAttribute('aria-label','Edit');
+});
+
+el.querySelectorAll(
+'[data-delete],[data-pd]'
+).forEach(b=>{
+b.textContent='✕';
+b.title='Hapus';
+b.setAttribute('aria-label','Hapus');
+});
+});
+
+}
+
+
+// RINGKAS REKAP LABA
+const uSummaryBase=renderSummary;
+
+renderSummary=function(){
+uSummaryBase();
+
+let grid=$('summary').querySelector('.grid');
+if(!grid)return;
+
+let last=grid.lastElementChild;
+if(!last)return;
+
+last.className='hero';
+grid.before(last);
+
+};
+
+$('reportKind').onchange=renderSummary;
+$('reportDate').onchange=renderSummary;
+
+
+// RINGKAS TOTAL BIAYA
+$('compactExpenseTotal').parentElement
+.style.cssText=
+'display:flex;align-items:center;'+
+'justify-content:space-between;'+
+'margin:5px 0;background:#fce5f2';
+
+
+// PERBAIKI STATUS HEADER
+const uRender=render;
+
+render=function(){
+uRender();
+
+ultraProducts();
+ultraActions();
+
+if(!local){
+$('mode').textContent='Database terhubung';
+}
+
+};
+$('month').onchange=render;
+$('search').oninput=render;
+
+const uEnter=enter;
+
+enter=async function(demo){
+await uEnter(demo);
+if(!demo){
+$('mode').textContent='Database terhubung';
+}
+};
 $('connect').requestSubmit();
 </script></body></html>
