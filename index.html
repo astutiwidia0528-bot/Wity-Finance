@@ -170,5 +170,61 @@ await load();
 msg('Penarikan berhasil dihapus.');
 }catch(err){msg(err.message)}
 });
+  // Tampilan saldo tanpa cadangan garansi
+$('v3Reserve').closest('.metric').remove();
+$('reserveForm').remove();
+
+reservePercent=0;
+
+const financeSimple=renderFinanceV3;
+renderFinanceV3=function(){
+let net=filtered(rows).reduce((s,r)=>s+profit(r),0)
+-filtered(expenses).reduce((s,r)=>s+Number(r.nominal),0);
+
+let w=filtered(withdrawals);
+let total=w.reduce((s,r)=>s+Number(r.nominal),0);
+
+$('v3Withdraw').textContent=rp(total);
+$('v3Balance').textContent=rp(net-total);
+
+$('withdrawList').innerHTML=w.map(r=>`
+<div class="entry">
+<b>${rp(r.nominal)}</b>
+<p>${esc(r.tanggal)} · ${esc(r.catatan||'Penarikan pribadi')}</p>
+<button class="danger" data-wdelete="${esc(r.id)}">Hapus</button>
+</div>
+`).join('')||'<p>Belum ada penarikan.</p>';
+};
+
+const withdrawPanel=$('withdrawForm').closest('.panel');
+
+const withdrawDialog=document.createElement('dialog');
+withdrawDialog.style.cssText='width:92%;max-width:450px;border:0;border-radius:20px;padding:16px;background:#faf6ff;color:#49365b;max-height:85vh;overflow:auto';
+
+document.body.appendChild(withdrawDialog);
+withdrawDialog.appendChild(withdrawPanel);
+
+withdrawDialog.insertAdjacentHTML('afterbegin',`
+<button class="secondary" style="float:right"
+onclick="this.closest('dialog').close()">✕</button>
+`);
+
+$('v3Balance').closest('.hero').insertAdjacentHTML('afterend',`
+<button style="width:100%;margin-top:12px"
+onclick="withdrawDialog.showModal()">
+＋ Tarik keuntungan
+</button>
+`);
+
+// Penyesuaian pemuatan pengaturan
+const simpleLoad=load;
+load=async function(){
+let temp=document.createElement('input');
+temp.id='reserveInput';
+temp.hidden=true;
+document.body.appendChild(temp);
+try{await simpleLoad()}
+finally{temp.remove();reservePercent=0}
+};
 $('connect').requestSubmit();
 </script></body></html>
