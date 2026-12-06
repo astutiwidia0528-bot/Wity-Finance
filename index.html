@@ -3338,6 +3338,224 @@ v13Style.textContent=`
 document.head.appendChild(v13Style);
 
 v13ProductVisibility();
+// WITY FINANCE V12B - GRAFIK BATANG KE ATAS
 
+function v12ShortLabel(text, max=10){
+  text = String(text||'');
+  return text.length > max ? text.slice(0,max-1)+'…' : text;
+}
+
+function v12ShortDateLabel(d){
+  if(!d) return '-';
+  let [y,m,dd] = String(d).slice(0,10).split('-');
+  return `${dd}/${m}`;
+}
+
+function v12VerticalBars(items, opts={}){
+  const formatter = opts.formatter || rp;
+  const max = Math.max(1, ...items.map(x=>Math.abs(x.value||0)));
+
+  if(!items.length){
+    return '<p>Belum ada data.</p>';
+  }
+
+  return `
+    <div class="v12-vertical-scroll">
+      <div class="v12-vertical-chart">
+        ${items.map(item=>`
+          <div class="v12-col">
+            <div class="v12-top">
+              ${item.rank ? `<small class="v12-rank">${item.rank}</small>` : ''}
+              <b class="v12-value">${formatter(item.value)}</b>
+            </div>
+
+            <div class="v12-bar-wrap">
+              <div class="v12-bar ${item.value < 0 ? 'neg' : ''}"
+                style="height:${Math.max(8,(Math.abs(item.value)/max)*100)}%">
+              </div>
+            </div>
+
+            <div class="v12-label" title="${esc(item.fullLabel || item.label)}">
+              ${esc(item.label)}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+// override renderV12 lama
+renderV12 = function(){
+  const wrap = $('v12ChartWrap');
+  const caption = $('v12Caption');
+
+  if(!wrap || !caption) return;
+
+  const data = filtered(rows);
+
+  const tabs = {
+    profit: $('v12TabProfit'),
+    daily: $('v12TabDaily'),
+    sales: $('v12TabSales')
+  };
+
+  Object.entries(tabs).forEach(([key,btn])=>{
+    if(btn) btn.classList.toggle('active', key===v12ChartMode);
+  });
+
+  if(v12ChartMode === 'daily'){
+    let daily = new Map();
+
+    data.forEach(r=>{
+      daily.set(
+        r.tanggal,
+        (daily.get(r.tanggal)||0) + profit(r)
+      );
+    });
+
+    let items = [...daily]
+      .sort((a,b)=>a[0].localeCompare(b[0]))
+      .map(([label,value])=>({
+        label: v12ShortDateLabel(label),
+        fullLabel: label,
+        value
+      }));
+
+    caption.textContent = 'Grafik keuntungan harian pada periode terpilih';
+    wrap.innerHTML = v12VerticalBars(items);
+    return;
+  }
+
+  if(v12ChartMode === 'sales'){
+    let salesMap = new Map();
+
+    data.forEach(r=>{
+      salesMap.set(
+        r.aplikasi,
+        (salesMap.get(r.aplikasi)||0) + Number(r.harga_jual)*Number(r.jumlah)
+      );
+    });
+
+    let items = [...salesMap]
+      .sort((a,b)=>b[1]-a[1])
+      .map(([label,value])=>({
+        label: v12ShortLabel(label,11),
+        fullLabel: label,
+        value
+      }));
+
+    caption.textContent = 'Grafik omzet penjualan per aplikasi';
+    wrap.innerHTML = v12VerticalBars(items);
+    return;
+  }
+
+  // default = paling cuan
+  let profitMap = new Map();
+
+  data.forEach(r=>{
+    profitMap.set(
+      r.aplikasi,
+      (profitMap.get(r.aplikasi)||0) + profit(r)
+    );
+  });
+
+  let items = [...profitMap]
+    .sort((a,b)=>b[1]-a[1])
+    .map(([label,value],i)=>({
+      rank:i+1,
+      label: v12ShortLabel(label,11),
+      fullLabel: label,
+      value
+    }));
+
+  caption.textContent = 'Grafik laba kotor per aplikasi';
+  wrap.innerHTML = v12VerticalBars(items);
+};
+
+// style batang vertikal
+const v12BStyle = document.createElement('style');
+v12BStyle.textContent = `
+#v12ChartWrap{
+  display:block;
+}
+
+.v12-vertical-scroll{
+  overflow-x:auto;
+  padding-bottom:4px;
+}
+
+.v12-vertical-chart{
+  display:flex;
+  align-items:flex-end;
+  gap:10px;
+  min-width:max-content;
+  padding:8px 2px 2px;
+}
+
+.v12-col{
+  width:72px;
+  flex:0 0 72px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  gap:6px;
+}
+
+.v12-top{
+  text-align:center;
+  min-height:40px;
+  display:flex;
+  flex-direction:column;
+  justify-content:flex-end;
+  align-items:center;
+  gap:2px;
+}
+
+.v12-rank{
+  font-size:10px;
+  color:#806b91;
+  line-height:1;
+}
+
+.v12-value{
+  font-size:11px;
+  color:#75479b;
+  line-height:1.15;
+  overflow-wrap:anywhere;
+}
+
+.v12-bar-wrap{
+  width:100%;
+  height:170px;
+  background:#f3ebfa;
+  border-radius:12px;
+  display:flex;
+  align-items:flex-end;
+  padding:6px;
+}
+
+.v12-bar{
+  width:100%;
+  border-radius:10px 10px 6px 6px;
+  background:linear-gradient(180deg,#b184dc,#9560c6);
+  min-height:8px;
+}
+
+.v12-bar.neg{
+  background:linear-gradient(180deg,#ef9ab2,#d87591);
+}
+
+.v12-label{
+  width:100%;
+  font-size:10px;
+  text-align:center;
+  color:#5f4a72;
+  overflow-wrap:anywhere;
+  line-height:1.2;
+  min-height:26px;
+}
+`;
+document.head.appendChild(v12BStyle);
 $('connect').requestSubmit();
 </script></body></html>
