@@ -2079,5 +2079,120 @@ v9Style.textContent=`
 
 document.head.appendChild(v9Style);
 
+// WITY FINANCE V10 - BIG MOBILE NAVIGATION
+
+const v10Icons = {
+  home: '<path d="M3 10L12 3L21 10V21H15V14H9V21H3Z"/>',
+
+  products: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z"/>',
+
+  salesPage: '<circle cx="12" cy="12" r="9"/><path d="M12 8V16M8 12H16"/>',
+
+  expensesPage: '<rect x="3" y="5" width="18" height="15" rx="3"/><path d="M3 10H21M15 15H18"/>',
+
+  expiry: '<circle cx="12" cy="12" r="9"/><path d="M12 7V12L16 14"/>',
+
+  reports: '<path d="M4 3V20H21M8 16V11M13 16V5M18 16V8"/>'
+};
+
+const v10Labels = {
+  home:'Beranda',
+  products:'Produk',
+  salesPage:'Penjualan',
+  expensesPage:'Biaya',
+  expiry:'Expired',
+  reports:'Laporan'
+};
+
+document.querySelectorAll('#nav button')
+.forEach(btn=>{
+  let page=btn.dataset.page;
+
+  btn.innerHTML=`
+    <span class="v10-icon">
+      <svg viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.9"
+        stroke-linecap="round"
+        stroke-linejoin="round">
+        ${v10Icons[page]}
+      </svg>
+    </span>
+    <span class="v10-label">
+      ${v10Labels[page]}
+    </span>
+  `;
+});
+
+const v10Style=document.createElement('style');
+
+v10Style.textContent=`
+#nav{
+  display:grid;
+  grid-template-columns:repeat(6,minmax(0,1fr));
+  gap:2px;
+  padding:8px 3px max(10px,env(safe-area-inset-bottom));
+  background:#ffffff;
+  border-top:1px solid #e8dcef;
+  box-shadow:0 -3px 15px #49365b0d;
+  z-index:100;
+}
+
+#nav button{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  width:100%;
+  min-width:0;
+  max-width:none;
+  min-height:65px;
+  padding:3px 0;
+  background:transparent;
+  color:#806397;
+}
+
+#nav .v10-icon{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:40px;
+  height:40px;
+  border-radius:13px;
+  background:#f3eafa;
+  color:#8753b6;
+}
+
+#nav .v10-icon svg{
+  width:25px;
+  height:25px;
+}
+
+#nav .v10-label{
+  font-size:clamp(10px,3vw,12px);
+  font-weight:650;
+  white-space:nowrap;
+}
+
+#nav button.active{
+  background:transparent;
+  color:#7540a4;
+}
+
+#nav button.active .v10-icon{
+  background:#9560c6;
+  color:white;
+  box-shadow:0 3px 8px #9560c640;
+}
+
+main{
+  padding-bottom:calc(100px + env(safe-area-inset-bottom));
+}
+`;
+
+document.head.appendChild(v10Style);
+
 $('connect').requestSubmit();
 </script></body></html>
