@@ -1598,6 +1598,246 @@ if(!cSale.open)cSale.showModal();
 
 
 // PREVIEW KEUNTUNGAN PRODUK
+  
+ // WITY FINANCE V6 FIX RUPIAH & EXPIRED
+
+const moneyFields = [
+  sale.elements.modal,
+  sale.elements.harga_jual,
+  pf.elements.modal,
+  pf.elements.harga_jual,
+  exp.elements.nominal,
+  $('targetInput'),
+  $('withdrawForm').elements.nominal
+];
+
+function moneyValue(value){
+  return Number(String(value).replace(/\./g,'')) || 0;
+}
+
+function moneyFormat(value){
+  return moneyValue(value).toLocaleString('id-ID');
+}
+
+function formatMoneyInput(el){
+  if(el.value){
+    el.value = moneyFormat(el.value.replace(/\D/g,''));
+  }
+}
+
+moneyFields.forEach(el=>{
+  el.type = 'text';
+  el.inputMode = 'numeric';
+  el.pattern = '[0-9.]+';
+  el.removeAttribute('min');
+  el.removeAttribute('step');
+
+  el.addEventListener('input',()=>{
+    formatMoneyInput(el);
+    preview();
+    finalProductProfit();
+  });
+});
+
+// PREVIEW KEUNTUNGAN
+preview = function(){
+  let modal = moneyValue(sale.elements.modal.value);
+  let jual = moneyValue(sale.elements.harga_jual.value);
+  let jumlah = Number(sale.elements.jumlah.value)||0;
+
+  $('preview').textContent = rp((jual-modal)*jumlah);
+};
+
+sale.oninput = preview;
+
+finalProductProfit = function(){
+  let modal = moneyValue(pf.elements.modal.value);
+  let jual = moneyValue(pf.elements.harga_jual.value);
+
+  $('productProfitPreview').textContent = rp(jual-modal);
+};
+
+pf.addEventListener('input',finalProductProfit);
+
+// SIMPAN NOMINAL SEBAGAI ANGKA
+[
+  sale,
+  pf,
+  exp,
+  $('targetForm'),
+  $('withdrawForm')
+].forEach(form=>{
+  let original = form.onsubmit;
+
+  form.onsubmit = function(e){
+    let fields = moneyFields.filter(el=>el.form===form);
+
+    fields.forEach(el=>{
+      if(el.value) el.value = String(moneyValue(el.value));
+    });
+
+    try{
+      return original.call(form,e);
+    }finally{
+      fields.forEach(formatMoneyInput);
+    }
+  };
+});
+
+// FORMAT TANGGAL
+function indoDate(d){
+  return String(d||'').slice(0,10)
+    .split('-').reverse().join('-');
+}
+
+// STATUS EXPIRED
+function expiryStatus(r){
+  let n = expiryDays(r);
+
+  if(n<0)return 'late';
+  if(n===0)return 'today';
+  if(n<=3)return 'soon';
+  return 'active';
+}
+
+renderExpiry = function(){
+  const renewed = new Set(
+    rows.map(r=>r.repeat_of).filter(Boolean)
+  );
+
+  const all = rows.filter(r=>r.expired);
+
+  const current = all.filter(
+    r=>!renewed.has(r.id)
+  );
+
+  $('expiryStats').innerHTML = [
+    ['Expired','late'],
+    ['Hari ini','today'],
+    ['H-3','soon'],
+    ['Aktif','active']
+  ].map(([label,k])=>`
+    <div class="${k}-exp">
+      <strong>${current.filter(
+        r=>expiryStatus(r)===k
+      ).length}</strong>
+      ${label}
+    </div>
+  `).join('');
+
+  let f = $('expiryFilter').value;
+  let q = $('expirySearch').value
+    .toLowerCase().trim();
+
+  let list = (
+    f==='history'
+    ? all.filter(r=>renewed.has(r.id))
+    : current.filter(r=>
+      f==='all' ||
+      expiryStatus(r)===f ||
+      (f==='soon' && expiryStatus(r)==='today')
+    )
+  ).filter(r=>
+    `${r.aplikasi} ${r.pelanggan||''}`
+    .toLowerCase().includes(q)
+  ).sort((a,b)=>expiryDays(a)-expiryDays(b));
+
+  $('expiryList').innerHTML = list.map(r=>{
+    let n = expiryDays(r);
+    let k = expiryStatus(r);
+
+    let label = n<0
+      ? 'Lewat '+Math.abs(n)+' hari'
+      : n===0
+      ? 'Hari ini'
+      : n+' hari lagi';
+
+    return `
+    <div class="expiry-card v6-expiry">
+      <div class="v6-expiry-head">
+        <b>${esc(r.aplikasi)}</b>
+        <span class="expiry-chip ${k}-exp">
+          ${f==='history'?'Sudah order ulang':label}
+        </span>
+      </div>
+
+      <small>
+        ${esc(r.pelanggan||'Tanpa nama')}
+        · ${indoDate(r.expired)}
+      </small>
+
+      ${f==='history'?'':`
+        <div class="row">
+          <button class="secondary"
+            data-repeat="${esc(r.id)}">
+            Order Ulang
+          </button>
+          <button class="wa"
+            data-wa="${esc(r.id)}">
+            WhatsApp
+          </button>
+        </div>
+      `}
+    </div>`;
+  }).join('') || '<p>Tidak ada data.</p>';
+};
+
+$('expirySearch').oninput = renderExpiry;
+$('expiryFilter').onchange = renderExpiry;
+
+$('expiryFilter').insertAdjacentHTML(
+  'beforeend',
+  '<option value="today">Hari ini</option>'
+);
+
+// ULTRA COMPACT STYLE
+const v6Style = document.createElement('style');
+
+v6Style.textContent = `
+#expiryStats{
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:4px;
+}
+.today-exp{
+  background:#ffe5d1;
+  color:#b56828;
+}
+.v6-expiry{
+  background:white;
+  padding:8px;
+  margin:5px 0;
+}
+.v6-expiry-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:6px;
+  margin-bottom:4px;
+}
+.v6-expiry-head b{
+  font-size:12px;
+  overflow-wrap:anywhere;
+}
+.v6-expiry .expiry-chip{
+  white-space:nowrap;
+  font-size:9px;
+}
+.v6-expiry .row{
+  margin-top:4px;
+}
+.v6-expiry .row button{
+  min-height:26px;
+  padding:4px 8px;
+  font-size:10px;
+}
+`;
+
+document.head.appendChild(v6Style);
+
+preview();
+finalProductProfit();
+
+
 finalProductProfit();
 $('connect').requestSubmit();
 </script></body></html>
