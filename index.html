@@ -3025,5 +3025,319 @@ render = function(){
 };
 
 $('month').onchange = render;
+  
+// WITY FINANCE V13 - SMART ORDER
+
+const v13Order = sale.elements.tanggal;
+const v13Expired = sale.elements.expired;
+
+// PILIHAN DURASI OTOMATIS / MANUAL
+
+v13Expired.closest('label').insertAdjacentHTML(
+  'afterend',`
+  <div class="v13-date-settings full">
+    <label>Durasi (hari)
+      <input id="v13Duration"
+        type="number" min="1" step="1"
+        placeholder="Durasi">
+    </label>
+
+    <label>Pengaturan tanggal
+      <select id="v13DateMode">
+        <option value="auto">Otomatis</option>
+        <option value="manual">Manual</option>
+      </select>
+    </label>
+  </div>
+  `
+);
+
+const v13Duration = $('v13Duration');
+const v13Mode = $('v13DateMode');
+
+function v13GetDuration(){
+  let a = Date.parse(v13Order.value);
+  let b = Date.parse(v13Expired.value);
+
+  let n = Math.round((b-a)/86400000);
+
+  return Number.isFinite(n) && n>0 ? n : '';
+}
+
+function v13SyncDate(source){
+
+  if(v13Mode.value!=='auto')return;
+
+  let n = Number(v13Duration.value);
+
+  if(!Number.isInteger(n)||n<=0)return;
+
+  if(source==='expired'){
+
+    if(v13Expired.value){
+      v13Order.value =
+        datePlus(v13Expired.value,-n);
+    }
+
+  }else{
+
+    if(v13Order.value){
+      v13Expired.value =
+        datePlus(v13Order.value,n);
+    }
+
+  }
+}
+
+
+// TANGGAL SALING MENYESUAIKAN
+
+sale.elements.tanggal.removeEventListener(
+  'change',applyExpiry
+);
+
+v13Order.addEventListener('change',()=>{
+  v13SyncDate('order');
+});
+
+v13Expired.addEventListener('change',()=>{
+  v13SyncDate('expired');
+});
+
+v13Duration.addEventListener('change',()=>{
+  v13SyncDate('order');
+});
+
+v13Mode.addEventListener('change',()=>{
+  if(v13Mode.value==='auto'){
+    if(!v13Duration.value){
+      v13Duration.value=v13GetDuration();
+    }
+    v13SyncDate('order');
+  }
+});
+
+
+// DURASI DARI MASTER PRODUK
+
+const v13ProductPick =
+  $('productPick').onchange;
+
+$('productPick').onchange=function(e){
+
+  v13ProductPick.call(this,e);
+
+  let p=products.find(
+    x=>String(x.id)===this.value
+  );
+
+  v13Duration.value=p?.durasi||'';
+
+  v13Mode.value=p?.durasi?'auto':'manual';
+
+  v13SyncDate('order');
+
+  formatMoneyInput(sale.elements.modal);
+  formatMoneyInput(sale.elements.harga_jual);
+
+  v13ProductVisibility();
+  preview();
+};
+
+
+// SEMBUNYIKAN INPUT PRODUK GANDA
+
+function v13ProductVisibility(){
+
+  sale.elements.aplikasi.closest('label')
+  .hidden=!!$('productPick').value;
+
+}
+
+
+// DETAIL TAMBAHAN BISA DIBUKA TUTUP
+
+const v13Details=document.createElement('details');
+
+v13Details.className='v13-details full';
+
+v13Details.innerHTML=`
+  <summary>Detail tambahan (opsional)</summary>
+  <div class="v13-extra"></div>
+`;
+
+sale.querySelector('.metric').before(v13Details);
+
+const v13Extra=v13Details.querySelector('.v13-extra');
+
+['whatsapp','supplier','catatan'].forEach(k=>{
+  v13Extra.appendChild(
+    sale.elements[k].closest('label')
+  );
+});
+
+sale.elements.catatan.closest('label')
+.classList.add('full');
+
+
+// FORMAT RUPIAH DAN DURASI SAAT EDIT
+
+document.addEventListener('click',e=>{
+
+  let b=e.target.closest(
+    '[data-edit],[data-repeat]'
+  );
+
+  if(!b)return;
+
+  if(!b.dataset.repeat &&
+    b.dataset.type!=='transaksi')return;
+
+  let r=rows.find(x=>
+    String(x.id)===(b.dataset.edit||b.dataset.repeat)
+  );
+
+  if(!r)return;
+
+  let p=products.find(x=>
+    x.aplikasi===r.aplikasi &&
+    x.supplier===r.supplier
+  )||products.find(x=>
+    x.aplikasi===r.aplikasi
+  );
+
+  if(p){
+    $('productPick').value=p.id;
+  }
+
+  // Pertahankan durasi transaksi lama
+  v13Duration.value=
+    v13GetDuration()||p?.durasi||'';
+
+  v13Mode.value=v13Duration.value
+    ?'auto':'manual';
+
+  formatMoneyInput(sale.elements.modal);
+  formatMoneyInput(sale.elements.harga_jual);
+
+  v13ProductVisibility();
+
+  v13Details.open=false;
+
+  preview();
+
+});
+
+
+// RESET FORM
+
+const v13ResetBase=resetSale;
+
+resetSale=function(){
+
+  v13ResetBase();
+
+  v13Duration.value='';
+  v13Mode.value='auto';
+
+  v13Details.open=false;
+
+  v13ProductVisibility();
+
+};
+
+
+// VALIDASI TANGGAL
+
+sale.addEventListener('submit',e=>{
+
+  if(v13Expired.value &&
+    v13Expired.value<v13Order.value){
+
+    e.preventDefault();
+    e.stopImmediatePropagation();
+
+    msg('Tanggal expired tidak boleh sebelum tanggal order.');
+  }
+
+},true);
+
+
+// DESAIN FORM ULTRA COMPACT
+
+const v13Style=document.createElement('style');
+
+v13Style.textContent=`
+
+#saleForm{
+  gap:6px;
+}
+
+#saleForm label{
+  font-size:11px;
+  gap:3px;
+}
+
+#saleForm input,
+#saleForm select{
+  font-size:16px;
+  min-height:32px;
+  padding:5px 7px;
+}
+
+.v13-date-settings{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:6px;
+}
+
+.v13-details{
+  background:#f7effc;
+  border-radius:8px;
+  padding:8px;
+  color:#75479b;
+}
+
+.v13-details summary{
+  font-size:12px;
+  font-weight:650;
+  cursor:pointer;
+  padding:3px 0;
+}
+
+.v13-extra{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:6px;
+  margin-top:8px;
+}
+
+#saleForm .metric{
+  padding:9px;
+}
+
+#saleForm .metric strong{
+  font-size:18px;
+}
+
+#saleForm>.row{
+  position:sticky;
+  bottom:0;
+  background:white;
+  padding:6px 0;
+  z-index:5;
+}
+
+#saleForm>.row button{
+  min-height:36px;
+  font-size:13px;
+}
+
+`;
+
+document.head.appendChild(v13Style);
+
+v13ProductVisibility();
+
 $('connect').requestSubmit();
 </script></body></html>
