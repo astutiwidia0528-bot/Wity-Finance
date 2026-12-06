@@ -1923,5 +1923,161 @@ document.head.appendChild(v8Style);
 $('expirySearch').oninput=renderExpiry;
 $('expiryFilter').onchange=renderExpiry;
 
+// WITY FINANCE V9 - PENJUALAN COMPACT
+
+const v9EntryBase = entry;
+
+entry = function(r,type){
+
+  if(type !== 'transaksi'){
+    return v9EntryBase(r,type);
+  }
+
+  let lunas = r.status === 'Lunas';
+  let modal = Number(r.modal)*Number(r.jumlah);
+  let jual = Number(r.harga_jual)*Number(r.jumlah);
+  let untung = jual-modal;
+
+  return `
+  <div class="entry v9-sale">
+
+    <div class="v9-head">
+      <b class="v9-customer">
+        ♙ ${esc(r.pelanggan||'Tanpa nama')}
+      </b>
+
+      <span class="expiry-chip ${lunas?'active-exp':'late-exp'}">
+        ${lunas?'✓ Lunas':'Belum lunas'}
+      </span>
+    </div>
+
+    <div class="v9-app">
+      ${esc(r.aplikasi)}
+    </div>
+
+    <div class="v9-date">
+      Order: ${shortDate(r.tanggal)}
+    </div>
+
+    <div class="v9-money">
+      <div class="v9-modal">
+        Modal
+        <strong>${rp(modal)}</strong>
+      </div>
+
+      <div class="v9-jual">
+        Jual
+        <strong>${rp(jual)}</strong>
+      </div>
+
+      <div class="${untung<0?'v9-rugi':'v9-untung'}">
+        ${untung<0?'Rugi':'Untung'}
+        <strong>${rp(Math.abs(untung))}</strong>
+      </div>
+    </div>
+
+    <div class="row ultra-actions">
+      ${!lunas?`
+        <button data-paid="${esc(r.id)}">
+          Lunaskan
+        </button>
+      `:''}
+
+      <button class="secondary"
+        data-edit="${esc(r.id)}"
+        data-type="transaksi"
+        aria-label="Edit">✎</button>
+
+      <button class="danger"
+        data-delete="${esc(r.id)}"
+        data-type="transaksi"
+        aria-label="Hapus">✕</button>
+    </div>
+
+  </div>`;
+};
+
+const v9Style=document.createElement('style');
+
+v9Style.textContent=`
+.v9-sale{
+  background:white;
+  border:1px solid #e8dcef;
+  border-radius:9px;
+  padding:7px 8px;
+  margin:5px 0;
+}
+.v9-head{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:5px;
+}
+.v9-sale .v9-customer{
+  background:#efe1fc;
+  color:#75479b;
+  font-size:13px;
+  font-weight:750;
+  padding:3px 7px;
+  border-radius:5px;
+}
+.v9-head .expiry-chip{
+  white-space:nowrap;
+}
+.v9-app{
+  font-size:12px;
+  margin-top:4px;
+}
+.v9-date{
+  color:#806b91;
+  font-size:10px;
+  margin:2px 0 5px;
+}
+.v9-money{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:4px;
+}
+.v9-money>div{
+  padding:5px 6px;
+  border-radius:6px;
+  font-size:10px;
+  min-width:0;
+}
+.v9-money strong{
+  display:block;
+  font-size:12px;
+  margin-top:2px;
+  overflow-wrap:anywhere;
+}
+.v9-modal{
+  background:#f0e4fc;
+  color:#75479b;
+}
+.v9-jual{
+  background:#fce5f2;
+  color:#955579;
+}
+.v9-untung{
+  background:#e1f3e5;
+  color:#286d45;
+}
+.v9-rugi{
+  background:#fce2e7;
+  color:#a23c55;
+}
+.v9-sale .row{
+  margin-top:4px;
+  gap:4px;
+}
+.v9-sale .row button{
+  min-height:25px;
+  font-size:10px;
+  padding:4px 8px;
+}
+`;
+
+document.head.appendChild(v9Style);
+
 $('connect').requestSubmit();
 </script></body></html>
