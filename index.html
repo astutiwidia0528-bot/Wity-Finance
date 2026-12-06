@@ -1839,5 +1839,89 @@ finalProductProfit();
 
 
 finalProductProfit();
+  
+// WITY FINANCE V8 - EXPIRED CUSTOMER
+
+function shortDate(d){
+  if(!d)return '-';
+  let [y,m,t]=String(d).slice(0,10).split('-');
+  return `${t}/${m}/${y.slice(-2)}`;
+}
+
+const customerExpiryBase = renderExpiry;
+
+renderExpiry = function(){
+  customerExpiryBase();
+
+  document.querySelectorAll('#expiryList .v6-expiry')
+  .forEach(card=>{
+    let btn=card.querySelector('[data-repeat]');
+    if(!btn)return;
+
+    let r=rows.find(x=>String(x.id)===btn.dataset.repeat);
+    if(!r)return;
+
+    let head=card.querySelector('.v6-expiry-head b');
+
+    head.className='v8-customer';
+    head.textContent='♙ '+(r.pelanggan||'Tanpa nama');
+
+    let detail=card.querySelector('small');
+
+    detail.innerHTML=`
+      <div class="v8-app">${esc(r.aplikasi)}</div>
+      <div class="v8-dates">
+        Order: ${shortDate(r.tanggal)}
+        · <b>Exp: ${shortDate(r.expired)}</b>
+      </div>
+    `;
+  });
+};
+
+const v8Style=document.createElement('style');
+
+v8Style.textContent=`
+#expiryList .v6-expiry{
+  padding:7px 8px;
+  margin:5px 0;
+  border-radius:9px;
+}
+#expiryList .v8-customer{
+  background:#efe1fc;
+  color:#75479b;
+  font-size:13px;
+  font-weight:750;
+  padding:3px 7px;
+  border-radius:5px;
+}
+.v8-app{
+  font-size:12px;
+  color:#49365b;
+  margin:4px 0 2px;
+}
+.v8-dates{
+  font-size:10px;
+  color:#806b91;
+}
+.v8-dates b{
+  color:#75479b;
+  font-weight:700;
+}
+#expiryList .v6-expiry .row{
+  margin-top:3px;
+  gap:4px;
+}
+#expiryList .v6-expiry button{
+  min-height:25px;
+  padding:4px 8px;
+  font-size:10px;
+}
+`;
+
+document.head.appendChild(v8Style);
+
+$('expirySearch').oninput=renderExpiry;
+$('expiryFilter').onchange=renderExpiry;
+
 $('connect').requestSubmit();
 </script></body></html>
