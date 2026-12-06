@@ -2194,5 +2194,598 @@ main{
 
 document.head.appendChild(v10Style);
 
+// WITY FINANCE V11 - SMART FINANCE
+
+// SEMBUNYIKAN PIUTANG
+$('debt').closest('.metric').hidden = true;
+$('debtsList').closest('.panel').hidden = true;
+$('compactPaymentFilter').value = 'all';
+$('compactPaymentFilter').hidden = true;
+
+// SEMUA TRANSAKSI BARU LUNAS
+sale.elements.status.closest('label').hidden = true;
+
+sale.addEventListener('submit', e=>{
+  if(editSale){
+    let old = rows.find(
+      r=>String(r.id)===String(editSale)
+    );
+
+    if(old && old.status!=='Lunas'){
+      if(!confirm('Pembayaran sudah diterima?')){
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        return;
+      }
+    }
+  }
+
+  sale.elements.status.value = 'Lunas';
+
+},true);
+
+const v11ResetSale = resetSale;
+
+resetSale = function(){
+  v11ResetSale();
+  sale.elements.status.value = 'Lunas';
+};
+
+document.addEventListener('click',e=>{
+  if(e.target.closest('[data-repeat]')){
+    sale.elements.status.value = 'Lunas';
+  }
+});
+
+
+// RINGKASAN PENJUALAN HARI INI
+
+cSaldo.insertAdjacentHTML('afterend',`
+<div class="panel" id="v11TodayPanel">
+  <div class="compact-head">
+    <h2>Penjualan hari ini ♡</h2>
+    <small id="v11TodayDate"></small>
+  </div>
+
+  <div class="v11-grid">
+    <div class="v11-purple">
+      Transaksi
+      <strong id="v11TodayCount">0</strong>
+    </div>
+
+    <div class="v11-pink">
+      Omzet
+      <strong id="v11TodaySales">Rp0</strong>
+    </div>
+
+    <div class="v11-green">
+      Untung
+      <strong id="v11TodayProfit">Rp0</strong>
+    </div>
+  </div>
+</div>
+`);
+
+
+// RINGKASAN BULANAN
+
+const v11Monthly = $('cost').closest('.panel');
+
+v11Monthly.classList.add('v11-monthly');
+
+v11Monthly.insertAdjacentHTML('afterbegin',`
+<h2 class="v11-full">Ringkasan periode ♡</h2>
+`);
+
+$('count').closest('.metric')
+.classList.add('v11-total');
+
+$('count').closest('.metric')
+.firstChild.textContent = 'Total transaksi ';
+
+
+// PENGINGAT EXPIRED BERANDA
+
+const v11Reminder = $('homeExpired')
+.closest('.expiry-stats');
+
+v11Reminder.insertAdjacentHTML('afterbegin',`
+<div class="late-exp">
+  <strong id="v11LateCount">0</strong>
+  Expired
+</div>
+`);
+
+$('homeExpired').parentElement.className =
+'today-exp';
+
+$('homeTomorrow').parentElement.className =
+'soon-exp';
+
+$('homeSoon').parentElement.className =
+'soon-exp';
+
+v11Reminder.classList.add('v11-reminder');
+
+
+// APLIKASI PALING CUAN
+
+uWarranty.insertAdjacentHTML('afterend',`
+<div class="panel">
+  <h2>Aplikasi paling cuan ♡</h2>
+  <small>Berdasarkan laba kotor periode terpilih</small>
+  <div id="v11Ranking"></div>
+</div>
+
+<div class="panel">
+  <h2>Metode pembayaran ♡</h2>
+  <small>Pembayaran pelanggan yang sudah diterima</small>
+  <div id="v11Payments"></div>
+  <div class="v11-payment-total">
+    Total pembayaran
+    <strong id="v11PaymentTotal">Rp0</strong>
+  </div>
+</div>
+`);
+
+
+// WARNA GARANSI
+
+$('gPending').parentElement.classList.add(
+  'v11-yellow'
+);
+
+$('gDone').parentElement.classList.add(
+  'v11-green'
+);
+
+
+// PERINGATAN HARGA JUAL DI BAWAH MODAL
+
+function v11Warning(form,id){
+
+  let warning = document.createElement('div');
+
+  warning.id = id;
+  warning.className = 'v11-warning full';
+  warning.hidden = true;
+
+  warning.textContent =
+  '⚠ Harga jual lebih rendah dari modal. Transaksi ini rugi.';
+
+  form.querySelector('.metric').before(warning);
+
+  function check(){
+
+    let modal = moneyValue(
+      form.elements.modal.value
+    );
+
+    let jual = moneyValue(
+      form.elements.harga_jual.value
+    );
+
+    warning.hidden = !(
+      form.elements.harga_jual.value!=='' &&
+      jual<modal
+    );
+  }
+
+  form.addEventListener('input',check);
+  form.addEventListener('change',check);
+
+  form.addEventListener('submit',e=>{
+    check();
+
+    if(!warning.hidden &&
+      !confirm('Harga jual di bawah modal. Tetap simpan?')){
+
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  },true);
+
+  form.addEventListener('reset',()=>{
+    warning.hidden=true;
+  });
+
+  return check;
+}
+
+const v11SaleCheck = v11Warning(
+  sale,'v11SaleWarning'
+);
+
+const v11ProductCheck = v11Warning(
+  pf,'v11ProductWarning'
+);
+
+document.addEventListener('click',e=>{
+  if(e.target.closest(
+    '[data-edit],[data-pe],[data-repeat]'
+  )){
+    v11SaleCheck();
+    v11ProductCheck();
+  }
+});
+
+
+// PERHITUNGAN OTOMATIS V11
+
+function renderV11(){
+
+  let a = filtered(rows);
+
+  let todayRows = rows.filter(
+    r=>r.tanggal===day()
+  );
+
+  const sum = (arr,fn)=>
+    arr.reduce((s,r)=>s+fn(r),0);
+
+  const salesTotal = r=>
+    Number(r.harga_jual)*Number(r.jumlah);
+
+  // Penjualan hari ini
+
+  $('v11TodayDate').textContent =
+    shortDate(day());
+
+  $('v11TodayCount').textContent =
+    todayRows.length;
+
+  $('v11TodaySales').textContent =
+    rp(sum(todayRows,salesTotal));
+
+  $('v11TodayProfit').textContent =
+    rp(sum(todayRows,profit));
+
+
+  // Saldo yang sudah diterima
+
+  let unpaid = a.filter(
+    r=>r.status!=='Lunas'
+  );
+
+  let received = a.filter(
+    r=>r.status==='Lunas'
+  );
+
+  let pending = sum(unpaid,salesTotal);
+
+  let net = sum(a,profit)
+    -sum(filtered(expenses),
+      r=>Number(r.nominal));
+
+  let withdrawn = sum(
+    filtered(withdrawals),
+    r=>Number(r.nominal)
+  );
+
+  $('v3Balance').textContent =
+    rp(net-pending-withdrawn);
+
+  // Data pembayaran lama tidak diubah otomatis
+
+  let oldNotice = $('v11OldNotice');
+
+  if(!oldNotice){
+
+    oldNotice = document.createElement('div');
+
+    oldNotice.id = 'v11OldNotice';
+    oldNotice.className = 'v11-warning';
+
+    cSaldo.after(oldNotice);
+  }
+
+  oldNotice.hidden = unpaid.length===0;
+
+  oldNotice.textContent =
+    'Ada '+unpaid.length+
+    ' transaksi lama yang belum lunas. '+
+    'Periksa melalui menu Penjualan.';
+
+
+  // Pengingat expired
+
+  let renewed = new Set(
+    rows.map(r=>r.repeat_of).filter(Boolean)
+  );
+
+  $('v11LateCount').textContent =
+    rows.filter(r=>
+      r.expired &&
+      !renewed.has(r.id) &&
+      expiryDays(r)<0
+    ).length;
+
+
+  // Peringkat keuntungan aplikasi
+
+  let ranking = new Map();
+
+  a.forEach(r=>{
+
+    let name = r.aplikasi;
+
+    ranking.set(
+      name,
+      (ranking.get(name)||0)+profit(r)
+    );
+
+  });
+
+  let ranked = [...ranking]
+    .sort((a,b)=>b[1]-a[1]);
+
+  let highest = Math.max(
+    1,...ranked.map(r=>Math.abs(r[1]))
+  );
+
+  $('v11Ranking').innerHTML =
+    ranked.map(([name,value],i)=>`
+
+    <div class="v11-rank">
+
+      <div class="v11-line">
+        <span>${i+1}. ${esc(name)}</span>
+        <b style="color:${
+          value<0?'#a23c55':'#75479b'
+        }">${rp(value)}</b>
+      </div>
+
+      <div class="bar">
+        <span style="
+          width:${Math.abs(value)/highest*100}%;
+          ${value<0?'background:#d87591':''}
+        "></span>
+      </div>
+
+    </div>
+
+  `).join('')||'<p>Belum ada penjualan.</p>';
+
+
+  // Metode pembayaran
+
+  let paymentTypes = [
+    'QRIS','Mandiri','Tunai','Lainnya'
+  ];
+
+  let paymentIcons = [
+    '▦','▤','▣','◇'
+  ];
+
+  $('v11Payments').innerHTML =
+    paymentTypes.map((name,i)=>{
+
+      let matching = received.filter(r=>
+
+        name==='Lainnya'
+        ? !paymentTypes.slice(0,3)
+          .includes(r.pembayaran)
+        : r.pembayaran===name
+
+      );
+
+      return `
+      <div class="v11-payment">
+        <span class="v11-pay-icon">
+          ${paymentIcons[i]}
+        </span>
+
+        <div class="v11-pay-name">
+          <b>${name}</b>
+          <small>${matching.length} transaksi</small>
+        </div>
+
+        <strong>
+          ${rp(sum(matching,salesTotal))}
+        </strong>
+      </div>`;
+    }).join('');
+
+  $('v11PaymentTotal').textContent =
+    rp(sum(received,salesTotal));
+}
+
+
+// DESAIN V11 LAVENDER ULTRA COMPACT
+
+const v11Style = document.createElement('style');
+
+v11Style.textContent = `
+
+[hidden]{
+  display:none!important;
+}
+
+.v11-grid{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:5px;
+}
+
+.v11-grid>div{
+  padding:8px 6px;
+  border-radius:9px;
+  font-size:11px;
+  min-width:0;
+}
+
+.v11-grid strong{
+  display:block;
+  font-size:clamp(12px,3.5vw,16px);
+  margin-top:4px;
+  overflow-wrap:anywhere;
+}
+
+.v11-purple{
+  background:#f0e4fc;
+  color:#75479b;
+}
+
+.v11-pink{
+  background:#fce5f2;
+  color:#955579;
+}
+
+.v11-green{
+  background:#e1f3e5!important;
+  color:#286d45!important;
+}
+
+.v11-yellow{
+  background:#fff0cf!important;
+  color:#865c13!important;
+}
+
+#home>.v11-monthly{
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:6px;
+}
+
+.v11-full{
+  grid-column:1/-1;
+}
+
+#home>.v11-monthly .metric{
+  padding:9px;
+}
+
+#home>.v11-monthly .metric strong{
+  font-size:16px;
+}
+
+#home>.v11-monthly .v11-total{
+  grid-column:1/-1;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  background:#f0e4fc;
+  color:#75479b;
+}
+
+.v11-total strong{
+  margin:0;
+}
+
+.v11-reminder{
+  grid-template-columns:repeat(4,minmax(0,1fr));
+}
+
+.v11-reminder div{
+  font-size:10px;
+}
+
+.v11-reminder strong{
+  font-size:19px;
+}
+
+.v11-rank{
+  padding:8px 0;
+  border-bottom:1px solid #eee3f5;
+}
+
+.v11-rank:last-child{
+  border:0;
+}
+
+.v11-line{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:8px;
+  margin-bottom:6px;
+  font-size:12px;
+}
+
+.v11-line span{
+  overflow-wrap:anywhere;
+  min-width:0;
+}
+
+.v11-line b{
+  white-space:nowrap;
+  color:#75479b;
+}
+
+.v11-payment{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  padding:8px 0;
+  border-bottom:1px solid #eee3f5;
+}
+
+.v11-pay-icon{
+  display:grid;
+  place-items:center;
+  background:#f0e4fc;
+  color:#8753b6;
+  width:32px;
+  height:32px;
+  border-radius:9px;
+  font-size:19px;
+}
+
+.v11-pay-name{
+  flex:1;
+}
+
+.v11-pay-name b{
+  font-size:13px;
+}
+
+.v11-pay-name small{
+  display:block;
+  margin-top:2px;
+}
+
+.v11-payment strong{
+  font-size:13px;
+  color:#75479b;
+}
+
+.v11-payment-total{
+  background:#f0e4fc;
+  color:#75479b;
+  padding:10px;
+  margin-top:7px;
+  border-radius:9px;
+  display:flex;
+  justify-content:space-between;
+  gap:6px;
+  font-size:12px;
+}
+
+.v11-warning{
+  background:#ffe4ed;
+  color:#a43e65;
+  border-radius:9px;
+  padding:9px;
+  font-size:12px;
+  margin:5px 0;
+}
+
+`;
+
+document.head.appendChild(v11Style);
+
+
+// AKTIFKAN SEMUA FITUR
+
+const v11RenderBase = render;
+
+render = function(){
+  v11RenderBase();
+  renderV11();
+};
+
+$('month').onchange = render;
+$('search').oninput = render;
+
+
 $('connect').requestSubmit();
 </script></body></html>
