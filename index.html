@@ -2786,6 +2786,244 @@ render = function(){
 $('month').onchange = render;
 $('search').oninput = render;
 
+// WITY FINANCE V12 - GABUNG GRAFIK
 
+let v12ChartMode = 'profit';
+
+function findPanelByTitle(text){
+  return [...document.querySelectorAll('.panel h2')]
+    .find(h => h.textContent.trim() === text)
+    ?.closest('.panel');
+}
+
+// sembunyikan panel lama
+const oldDailyPanel = findPanelByTitle('Grafik keuntungan harian');
+const oldSalesChartPanel = findPanelByTitle('Penjualan per aplikasi');
+const oldRankPanel = findPanelByTitle('Aplikasi paling cuan ♡');
+
+if(oldDailyPanel) oldDailyPanel.hidden = true;
+if(oldSalesChartPanel) oldSalesChartPanel.hidden = true;
+if(oldRankPanel) oldRankPanel.hidden = true;
+
+// buat panel gabungan
+const v11MonthlyPanel = [...document.querySelectorAll('.panel h2')]
+  .find(h => h.textContent.trim() === 'Ringkasan periode ♡')
+  ?.closest('.panel');
+
+if(v11MonthlyPanel && !document.getElementById('v12Panel')){
+  v11MonthlyPanel.insertAdjacentHTML('afterend', `
+    <div class="panel" id="v12Panel">
+      <div class="compact-head">
+        <h2>Performa grafik ♡</h2>
+      </div>
+
+      <div class="v12-tabs">
+        <button type="button" id="v12TabProfit" class="secondary">Paling cuan</button>
+        <button type="button" id="v12TabDaily" class="secondary">Harian</button>
+        <button type="button" id="v12TabSales" class="secondary">Penjualan</button>
+      </div>
+
+      <small id="v12Caption"></small>
+      <div id="v12ChartWrap"></div>
+    </div>
+  `);
+}
+
+function v12SetMode(mode){
+  v12ChartMode = mode;
+  render();
+}
+
+document.addEventListener('click', e=>{
+  if(e.target.id === 'v12TabProfit') v12SetMode('profit');
+  if(e.target.id === 'v12TabDaily') v12SetMode('daily');
+  if(e.target.id === 'v12TabSales') v12SetMode('sales');
+});
+
+function v12BarList(items, formatter = rp){
+  if(!items.length) return '<p>Belum ada data.</p>';
+
+  let max = Math.max(1, ...items.map(x => Math.abs(x.value)));
+
+  return items.map((item, i) => `
+    <div class="v12-item">
+      <div class="v12-line">
+        <span>${item.rank ? item.rank + '. ' : ''}${esc(item.label)}</span>
+        <b>${formatter(item.value)}</b>
+      </div>
+      <div class="bar">
+        <span style="
+          width:${Math.abs(item.value)/max*100}%;
+          ${item.value < 0 ? 'background:#d87591;' : ''}
+        "></span>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderV12(){
+  const wrap = $('v12ChartWrap');
+  const caption = $('v12Caption');
+  if(!wrap || !caption) return;
+
+  const data = filtered(rows);
+
+  // tab active
+  const tabs = {
+    profit: $('v12TabProfit'),
+    daily: $('v12TabDaily'),
+    sales: $('v12TabSales')
+  };
+
+  Object.entries(tabs).forEach(([key, btn])=>{
+    if(!btn) return;
+    btn.classList.toggle('active', key === v12ChartMode);
+  });
+
+  if(v12ChartMode === 'daily'){
+    let daily = new Map();
+
+    data.forEach(r=>{
+      daily.set(
+        r.tanggal,
+        (daily.get(r.tanggal) || 0) + profit(r)
+      );
+    });
+
+    let items = [...daily]
+      .sort((a,b)=>a[0].localeCompare(b[0]))
+      .map(([label, value])=>({
+        label,
+        value
+      }));
+
+    caption.textContent = 'Grafik keuntungan harian pada periode terpilih';
+    wrap.innerHTML = v12BarList(items);
+    return;
+  }
+
+  if(v12ChartMode === 'sales'){
+    let salesMap = new Map();
+
+    data.forEach(r=>{
+      salesMap.set(
+        r.aplikasi,
+        (salesMap.get(r.aplikasi) || 0) + Number(r.harga_jual) * Number(r.jumlah)
+      );
+    });
+
+    let items = [...salesMap]
+      .sort((a,b)=>b[1]-a[1])
+      .map(([label, value])=>({
+        label,
+        value
+      }));
+
+    caption.textContent = 'Grafik omzet penjualan per aplikasi';
+    wrap.innerHTML = v12BarList(items);
+    return;
+  }
+
+  // default: paling cuan
+  let profitMap = new Map();
+
+  data.forEach(r=>{
+    profitMap.set(
+      r.aplikasi,
+      (profitMap.get(r.aplikasi) || 0) + profit(r)
+    );
+  });
+
+  let items = [...profitMap]
+    .sort((a,b)=>b[1]-a[1])
+    .map(([label, value], i)=>({
+      rank:i+1,
+      label,
+      value
+    }));
+
+  caption.textContent = 'Grafik laba kotor per aplikasi';
+  wrap.innerHTML = v12BarList(items);
+}
+
+const v12Style = document.createElement('style');
+
+v12Style.textContent = `
+#v12Panel .compact-head{
+  margin-bottom:8px;
+}
+
+.v12-tabs{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:6px;
+  margin-bottom:8px;
+}
+
+.v12-tabs button{
+  padding:8px 6px;
+  font-size:11px;
+  min-height:34px;
+  background:#f1e4fc;
+  color:#75479b;
+  border-radius:9px;
+}
+
+.v12-tabs button.active{
+  background:#9560c6;
+  color:white;
+}
+
+#v12Caption{
+  display:block;
+  margin-bottom:8px;
+  color:#806b91;
+}
+
+#v12ChartWrap{
+  display:grid;
+  gap:8px;
+}
+
+.v12-item{
+  padding:3px 0 8px;
+  border-bottom:1px solid #eee3f5;
+}
+
+.v12-item:last-child{
+  border-bottom:0;
+  padding-bottom:0;
+}
+
+.v12-line{
+  display:flex;
+  justify-content:space-between;
+  gap:8px;
+  margin-bottom:6px;
+  font-size:12px;
+  align-items:flex-start;
+}
+
+.v12-line span{
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+
+.v12-line b{
+  white-space:nowrap;
+  color:#75479b;
+}
+`;
+
+document.head.appendChild(v12Style);
+
+// sambungkan ke render utama
+const v12RenderBase = render;
+render = function(){
+  v12RenderBase();
+  renderV12();
+};
+
+$('month').onchange = render;
 $('connect').requestSubmit();
 </script></body></html>
