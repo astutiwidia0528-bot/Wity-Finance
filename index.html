@@ -3709,6 +3709,174 @@ wfRenderDashboard();
 const wfUltraOrderStyle=document.createElement('style');
 wfUltraOrderStyle.textContent="\n/* Ultra-compact mobile order cards */\n.wf-personal .wf-order{padding:9px 10px;margin:6px 0;border-radius:12px;box-shadow:none}\n.wf-personal .wf-order-head{gap:6px;align-items:center}\n.wf-personal .wf-order-head b{font-size:13px;line-height:1.25;flex:1;min-width:0}\n.wf-personal .wf-profit{font-size:11px;line-height:1.2;padding:5px 7px;border-radius:8px;max-width:49%}\n.wf-personal .wf-customer{font-size:11px;line-height:1.25;margin:4px 0 5px}\n.wf-personal .wf-costs{gap:5px;margin:4px 0}\n.wf-personal .wf-costs div{padding:5px 6px;min-height:24px;border-radius:6px;font-size:10px;display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:3px;line-height:1.2}\n.wf-personal .wf-costs strong{font-size:11px;line-height:1.2;margin:0;max-width:100%;overflow-wrap:anywhere}\n.wf-personal .wf-tags{gap:3px;margin:4px 0}\n.wf-personal .wf-tag{padding:3px 5px;border-radius:6px;font-size:10px;line-height:1.3}\n.wf-personal .wf-note{font-size:11px;margin:3px 0 4px;line-height:1.35}\n.wf-personal .wf-wa-actions,.wf-personal .wf-manage-actions{gap:4px;margin-top:5px}\n.wf-personal .wf-wa-actions button,.wf-personal .wf-manage-actions button{flex:1;min-width:0;min-height:30px;padding:5px 4px;font-size:10px;line-height:1.2;border-radius:7px}\n.wf-personal .wf-wa-actions button:focus-visible,.wf-personal .wf-manage-actions button:focus-visible{outline:2px solid #8753b6;outline-offset:2px}\n.wf-personal .wf-section-head h2{font-size:16px}\n.wf-personal .wf-dashboard{gap:9px}\n.wf-personal .wf-addrow button{min-height:38px;padding:7px 5px;font-size:12px}\n.wf-personal .wf-stat{min-height:66px;padding:9px;gap:4px;border-radius:12px}\n.wf-personal .wf-stat strong{font-size:18px}\n.wf-personal .wf-balance{padding:13px;border-radius:15px}\n.wf-personal .wf-balance strong{font-size:27px}\n.wf-personal .wf-empty{padding:16px}\n@media(max-width:350px){.wf-personal .wf-order-head b{font-size:12px}.wf-personal .wf-costs div{align-items:flex-start;flex-direction:column}.wf-personal .wf-wa-actions button,.wf-personal .wf-manage-actions button{font-size:10px}}\n";
 document.head.append(wfUltraOrderStyle);
+
+function wfWaReadField(lines, labels){
+  const re=new RegExp('^(?:[\\s*•_>\\-]*)('+labels+')\\s*(?::|=|[-–])\\s*(.+?)\\s*$','i');
+  for(const line of lines){const m=line.match(re);if(m)return m[2].replace(/^\*+|\*+$/g,'').trim()}
+  return '';
+}
+function wfWaMoney(value){
+  if(!value)return null;
+  const s=String(value).trim().toLowerCase().replace(/^rp[\s.]*\s*/,'').replace(/\s+/g,' ').trim();
+  const k=s.match(/^(\d+(?:[.,]\d{1,2})?)\s*(?:k|rb|ribu)$/);
+  if(k){const n=Number(k[1].replace(',','.'))*1000;return Number.isSafeInteger(n)&&n>=0?n:null}
+  if(/^\d+$/.test(s)){const n=Number(s);return Number.isSafeInteger(n)?n:null}
+  if(/^\d{1,3}(?:[., ]\d{3})+$/.test(s)){const n=Number(s.replace(/[., ]/g,''));return Number.isSafeInteger(n)?n:null}
+  return null;
+}
+function wfWaDate(value){
+  if(!value)return '';
+  let s=String(value).trim().toLowerCase(),y,m,d;
+  let a=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if(a){[,y,m,d]=a}
+  else if((a=s.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})$/))){[,d,m,y]=a}
+  else if((a=s.match(/^(\d{1,2})\s+([a-z]+)\s+(\d{4})$/))){
+    const months=['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'];
+    const i=months.findIndex(x=>x===a[2]||x.slice(0,3)===a[2]);
+    if(i<0)return '';[,d,,y]=a;m=i+1;
+  }else return '';
+  const iso=String(y).padStart(4,'0')+'-'+String(m).padStart(2,'0')+'-'+String(d).padStart(2,'0');
+  const stamp=Date.parse(iso);
+  return Number.isFinite(stamp)&&new Date(stamp).toISOString().slice(0,10)===iso?iso:'';
+}
+function wfWaNorm(value){return String(value||'').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ')}
+function wfWaParse(text,master=[]){
+  // Ignore WhatsApp export timestamps and sender metadata; only explicit field labels are parsed.
+  const lines=String(text||'').split(/\r?\n/).map(s=>s.replace(/^\[[^\]]{1,65}\]\s*[^:]{1,50}:\s*/,'').replace(/^\s*[*_]+|[*_]+\s*$/g,'').trim());
+  const field=labels=>wfWaReadField(lines,labels);
+  const warnings=[];
+  let name=field('nama(?:\\s+pelanggan)?|pelanggan|customer|nama\\s+pembeli');
+  let product=field('produk(?:\\s*\\/\\s*aplikasi)?|aplikasi|paket|order|pesanan');
+  const durationText=field('durasi|masa\\s+aktif|lama');
+  let days=null;
+  const dm=durationText.match(/^(\d{1,4})\s*(?:hari|h|d|day|days)?$/i);
+  if(dm&&Number(dm[1])>0)days=Number(dm[1]);
+  if(!days&&durationText){const wm=durationText.match(/^(\d{1,3})\s*(?:minggu|week|w)$/i);if(wm&&Number(wm[1])>0)days=Number(wm[1])*7}
+  const countText=field('jumlah|qty|kuantitas');
+  const countMatch=countText.match(/^(\d{1,5})(?:\s*(?:unit|pcs|akun))?$/i);
+  const qty=countMatch&&Number(countMatch[1])>0?Number(countMatch[1]):1;
+  if(countText&&!countMatch)warnings.push('Jumlah tidak terbaca; periksa jumlah unit.');
+  const priceText=field('harga(?:\\s+jual)?(?:\\s+per\\s+unit)?|jual|price');
+  const totalText=field('total(?:\\s+harga)?|total\\s+bayar');
+  let price=wfWaMoney(priceText);
+  let total=wfWaMoney(totalText);
+  if(priceText&&price===null)warnings.push('Harga chat tidak terbaca; isi harga jual manual.');
+  if(!priceText&&totalText){
+    if(total!==null&&total%qty===0)price=total/qty;
+    else warnings.push('Total dibagi jumlah unit tidak jelas; isi harga jual manual.');
+  }
+  if(price!==null&&price<1000)warnings.push('Harga jual di bawah Rp1.000; pastikan nominalnya benar.');
+  if(price!==null&&total!==null&&price*qty!==total)warnings.push('Harga per unit dan total di chat berbeda; cek kembali.');
+  const dateText=field('tanggal(?:\\s+order|\\s+pesanan)?|tgl(?:\\s+order)?|order\\s+date');
+  const expText=field('expired|exp|tanggal\\s+expired|aktif\\s+s\\s*\\/\\s*d|berakhir');
+  const date=wfWaDate(dateText),expired=wfWaDate(expText);
+  if(dateText&&!date)warnings.push('Tanggal order tidak terbaca; periksa tanggal.');
+  if(expText&&!expired)warnings.push('Tanggal expired tidak terbaca; atur secara manual.');
+  const phoneText=field('no\\.?\\s*(?:wa|whatsapp|hp)|nomor\\s*(?:wa|whatsapp|hp)|whatsapp|wa|telepon');
+  let phone=phoneText.replace(/\D/g,'');
+  if(phone&&!/^\d{8,15}$/.test(phone)){warnings.push('Nomor WA tidak valid; isi manual.');phone=''}
+  const note=field('catatan|note|keterangan');
+  let candidates=[];
+  if(product){
+    const n=wfWaNorm(product);
+    candidates=master.filter(p=>wfWaNorm(p.aplikasi)===n);
+  }else{
+    const hay=' '+wfWaNorm(lines.join(' '))+' ';
+    const matches=master.filter(p=>{const n=wfWaNorm(p.aplikasi);return n.length>=3&&hay.includes(' '+n+' ')});
+    if(matches.length){
+      const max=Math.max(...matches.map(p=>wfWaNorm(p.aplikasi).length));
+      candidates=matches.filter(p=>wfWaNorm(p.aplikasi).length===max);
+      const names=new Set(candidates.map(p=>wfWaNorm(p.aplikasi)));
+      if(names.size===1)product=candidates[0].aplikasi;else candidates=[];
+    }
+  }
+  if(candidates.length>1&&days){
+    const same=candidates.filter(p=>Number(p.durasi)===days);
+    if(same.length)candidates=same;
+  }
+  const selected=candidates.length===1?candidates[0]:null;
+  if(!name)warnings.push('Nama pelanggan belum ditemukan.');
+  if(!product)warnings.push('Produk belum ditemukan; pilih master atau isi manual.');
+  else if(!selected)warnings.push(candidates.length>1?'Ada beberapa master produk yang cocok; pilih supplier/produk yang benar.':'Produk tidak cocok persis dengan master; modal harus diperiksa atau diisi manual.');
+  if(selected&&days&&Number(selected.durasi)>0&&days!==Number(selected.durasi))warnings.push('Durasi chat berbeda dari master; durasi chat dipakai, periksa modal.');
+  if(selected&&price!==null&&Number(selected.harga_jual)!==price)warnings.push('Harga chat berbeda dari master; harga chat dipakai.');
+  if(durationText&&!days&&!expired&&!(selected&&Number(selected.durasi)>0))warnings.push('Durasi bulan/paket belum bisa dihitung; isi jumlah hari atau tanggal expired.');
+  if(price===null&&!selected)warnings.push('Harga jual belum ditemukan.');
+  return {name,product,days,qty,price,date,expired,phone,note,selected,warnings};
+}
+
+
+/* WhatsApp order draft importer: no access to WhatsApp, never auto-saves. */
+const wfWaDialog=document.createElement('dialog');
+wfWaDialog.className='wf-wa-dialog';
+wfWaDialog.innerHTML='<div class="wf-wa-head"><h2>Impor order WhatsApp</h2><button type="button" class="secondary" id="wfWaClose" aria-label="Tutup">✕</button></div><p>Salin chat order dari WA, lalu tempel di bawah. Data belum disimpan sampai kakak menekan Simpan transaksi.</p><label for="wfWaText">Chat order</label><textarea id="wfWaText" rows="8" maxlength="12000" placeholder="Nama: Nadia&#10;Produk: Netflix 2U Promo&#10;Durasi: 28 hari&#10;Harga: 25.000&#10;Nomor WA: 08xxxxxxxxxx"></textarea><small>Format paling akurat: Nama, Produk, Durasi (hari), Harga per unit, dan Nomor WA. Jangan tempel password, kode login, atau OTP.</small><div class="notice" id="wfWaError" hidden></div><div class="row"><button type="button" id="wfWaRead">Isi draft order</button><button type="button" class="secondary" id="wfWaClear">Kosongkan</button></div>';
+document.body.append(wfWaDialog);
+const wfWaDraftNote=document.createElement('div');
+wfWaDraftNote.className='notice full';
+wfWaDraftNote.hidden=true;
+sale.prepend(wfWaDraftNote);
+function wfWaOpen(){
+  $('wfWaError').hidden=true;
+  if(!wfWaDialog.open)wfWaDialog.showModal();
+}
+const wfWaHomeBtn=document.createElement('button');
+wfWaHomeBtn.type='button';wfWaHomeBtn.textContent='Impor chat WA';wfWaHomeBtn.className='secondary wf-wa-import';wfWaHomeBtn.onclick=wfWaOpen;
+wfDashboard.querySelector('.wf-addrow').append(wfWaHomeBtn);
+const wfWaSaleBtn=wfWaHomeBtn.cloneNode(true);
+wfWaSaleBtn.onclick=wfWaOpen;
+$('search').before(wfWaSaleBtn);
+$('wfWaClose').onclick=()=>wfWaDialog.close();
+$('wfWaClear').onclick=()=>{$('wfWaText').value='';$('wfWaError').hidden=true;$('wfWaText').focus()};
+const wfBeforeWaReset=resetSale;
+resetSale=function(){wfBeforeWaReset();wfWaDraftNote.hidden=true;wfWaDraftNote.textContent=''};
+$('wfWaRead').onclick=()=>{
+  const input=$('wfWaText').value.trim();
+  if(!input){$('wfWaError').textContent='Tempel chat order terlebih dahulu.';$('wfWaError').hidden=false;return}
+  const data=wfWaParse(input,products);
+  if(!data.name&&!data.product&&data.price===null&&!data.phone){$('wfWaError').textContent='Belum menemukan format order. Tambahkan label Nama:, Produk:, Durasi:, dan Harga:.';$('wfWaError').hidden=false;return}
+  resetSale();
+  if(data.date)sale.elements.tanggal.value=data.date;
+  if(data.selected){
+    $('productPick').value=String(data.selected.id);
+    $('productPick').onchange();
+  }else{
+    sale.elements.aplikasi.value=data.product;
+    sale.elements.modal.value='';
+    sale.elements.harga_jual.value='';
+  }
+  sale.elements.pelanggan.value=data.name;
+  sale.elements.whatsapp.value=data.phone;
+  sale.elements.jumlah.value=String(data.qty);
+  sale.elements.catatan.value=data.note;
+  if(data.price!==null)sale.elements.harga_jual.value=String(data.price);
+  if(data.expired){
+    v13Expired.value=data.expired;v13Mode.value='manual';v13Duration.value=v13GetDuration();
+    if(data.expired<sale.elements.tanggal.value)data.warnings.push('Expired sebelum tanggal order; periksa dan koreksi.');
+  }else if(data.days){
+    v13Duration.value=String(data.days);v13Mode.value='auto';v13SyncDate('order');
+  }else if(!data.selected||!Number(data.selected.durasi)){
+    v13Mode.value='manual';v13Duration.value='';v13Expired.value='';
+  }
+  formatMoneyInput(sale.elements.modal);
+  formatMoneyInput(sale.elements.harga_jual);
+  v13ProductVisibility();
+  preview();
+  const messages=['Draft dari WhatsApp — cek kembali sebelum simpan.','Pastikan pelanggan sudah membayar sebelum menyimpan (status default Lunas).'];
+  if(!data.date)messages.push('Tanggal order memakai hari ini; ubah bila perlu.');
+  if(data.warnings.length)messages.push(...data.warnings);
+  wfWaDraftNote.textContent=messages.join('\n• ');
+  wfWaDraftNote.style.whiteSpace='pre-wrap';
+  wfWaDraftNote.hidden=false;
+  // Chat text is held in memory only and cleared once the draft is created.
+  $('wfWaText').value='';
+  wfWaDialog.close();
+  go('salesPage');
+  if(!cSale.open)cSale.showModal();
+};
+const wfWaStyle=document.createElement('style');
+wfWaStyle.textContent="\n.wf-wa-dialog{width:calc(100% - 24px);max-width:450px;max-height:84vh;overflow:auto;border:1px solid #e4d5f0;border-radius:19px;padding:14px;background:#faf6ff;color:#49365b;box-sizing:border-box}\n.wf-wa-dialog::backdrop{background:#3d245e75}\n.wf-wa-dialog .wf-wa-head{display:flex;justify-content:space-between;align-items:center;gap:8px}\n.wf-wa-dialog h2{margin:0;font-size:17px;color:#75479b}\n.wf-wa-dialog p{font-size:12px;line-height:1.5;margin:8px 0}\n.wf-wa-dialog label{margin-top:9px;font-size:12px;color:#75479b}\n#wfWaText{display:block;width:100%;border:1px solid #dfcdea;border-radius:11px;padding:10px;margin:6px 0;resize:vertical;background:white;color:#49365b;font:14px system-ui;box-sizing:border-box}\n.wf-wa-dialog small{display:block;font-size:11px;line-height:1.45;margin:8px 0}\n.wf-wa-dialog .row{margin-top:10px}\n.wf-wa-dialog button{min-height:34px;font-size:12px}\n.wf-personal .wf-addrow{grid-template-columns:repeat(3,minmax(0,1fr))}\n.wf-personal .wf-addrow .wf-wa-import,.wf-personal #salesPage .wf-wa-import{background:#e2f5eb;border:1px solid #bce1cd;color:#2b7150;min-height:36px;padding:6px 4px;font-size:11px}\n.wf-personal #salesPage .wf-wa-import{display:block;width:100%;margin:5px 0}\n";
+document.head.append(wfWaStyle);
+
 $('connect').requestSubmit();
 </script></body></html>
 
