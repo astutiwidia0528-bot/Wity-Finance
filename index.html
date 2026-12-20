@@ -3557,5 +3557,155 @@ v12BStyle.textContent = `
 }
 `;
 document.head.appendChild(v12BStyle);
+
+/* Wity Finance - personal order cards; existing accounting and database preserved. */
+const wfHome=$('home');
+$('app').classList.add('wf-personal');
+document.querySelector('#app header small').textContent='Pembukuan pribadi Witystore';
+const wfDashboard=document.createElement('div');
+wfDashboard.className='wf-dashboard';
+wfDashboard.innerHTML='<div class="wf-balance"><small>Keuntungan bersih periode ini</small><strong id="wfNet">Rp0</strong><small>Omzet − modal − pengeluaran</small></div><div class="wf-metrics"><div class="wf-stat">Omzet<strong id="wfOmzet">Rp0</strong></div><div class="wf-stat">Modal<strong id="wfModal">Rp0</strong></div><div class="wf-stat">Pengeluaran<strong id="wfBiaya">Rp0</strong></div><div class="wf-stat">Total order<strong id="wfCount">0</strong></div></div><div class="wf-addrow"><button type="button" id="wfAddSale">＋ Tambah order</button><button type="button" id="wfAddExpense" class="secondary">＋ Pengeluaran</button></div><div id="wfMetaInfo" hidden>Untuk menyimpan tanggal garansi &amp; status SS ke database, jalankan sekali file upgrade SQL di Supabase. Order lama tetap dapat dilihat dan diedit.</div><div><div class="wf-section-head"><h2>Daftar order</h2><small id="wfOrderCount"></small></div><div id="wfOrders"></div><button id="wfAllOrders" type="button" class="secondary">Lihat semua order</button></div><div><div class="wf-section-head"><h2>Pengeluaran</h2><button id="wfAllExpenses" class="secondary" type="button">Lihat semua</button></div><div id="wfExpenses"></div></div>';
+const wfMore=document.createElement('details');
+wfMore.className='wf-more';
+wfMore.innerHTML='<summary>Saldo, grafik, target &amp; laporan lainnya</summary>';
+for(const child of [...wfHome.children]){
+  if(child!==uReminder)wfMore.append(child);
+}
+wfHome.prepend(wfDashboard);
+wfHome.append(wfMore);
+if(cHomeAdd)cHomeAdd.hidden=true;
+$('wfAddSale').onclick=()=>{resetSale();go('salesPage');if(!cSale.open)cSale.showModal()};
+$('wfAddExpense').onclick=()=>{resetExpense();go('expensesPage');if(!cExpense.open)cExpense.showModal()};
+$('wfAllOrders').onclick=()=>go('salesPage');
+$('wfAllExpenses').onclick=()=>go('expensesPage');
+const wfStyle=document.createElement('style');
+wfStyle.textContent="\n#app.wf-personal{max-width:660px;padding:12px 12px calc(105px + env(safe-area-inset-bottom))}\nbody{background:#f8f4ff}\n.wf-personal header{padding:12px;background:#fff;border:1px solid #edddf7;border-radius:19px;gap:10px;margin-bottom:7px}\n.wf-personal header .avatar{width:43px;height:43px;flex-shrink:0;border-radius:14px}\n.wf-personal header .avatar svg{width:40px;height:40px}\n.wf-personal header h1{font-size:22px;letter-spacing:-.6px}\n.wf-personal header small{display:block;font-size:11px;margin-top:3px}\n.wf-personal #logout{padding:9px 12px;font-size:12px}\n.wf-personal .ultra-period{background:white;padding:9px 12px;border-radius:14px}\n.wf-dashboard{display:grid;gap:12px}\n.wf-balance{background:linear-gradient(120deg,#7951ab,#a477cb);color:#fff;border-radius:19px;padding:16px;display:flex;flex-direction:column;gap:5px;box-shadow:0 5px 16px #8057b125}\n.wf-balance small{color:#fff;font-size:12px}\n.wf-balance strong{font-size:clamp(25px,7vw,34px);overflow-wrap:anywhere}\n.wf-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}\n.wf-stat{border-radius:15px;padding:11px 12px;min-height:76px;display:flex;flex-direction:column;justify-content:center;gap:5px;color:#59436a;background:#ebe0fc;font-size:12px}\n.wf-stat:nth-child(2){background:#f9e0ed}.wf-stat:nth-child(3){background:#fff2d8}.wf-stat:nth-child(4){background:#dff2e9}\n.wf-stat strong{font-size:clamp(17px,5vw,22px);overflow-wrap:anywhere}\n.wf-addrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}\n.wf-addrow button{border-radius:13px;min-height:44px;font-size:13px;padding:10px 5px}\n.wf-addrow .secondary{background:white;border:1px solid #dbc5ed;color:#75479b}\n.wf-section-head{display:flex;justify-content:space-between;align-items:center;gap:8px}\n.wf-section-head h2{font-size:18px;margin:0;color:#65418a}\n.wf-order{background:#fff;border:1px solid #ebdff5;border-radius:16px;padding:13px;margin:9px 0;box-shadow:0 2px 8px #8057b109}\n.wf-order-head{display:flex;gap:9px;justify-content:space-between;align-items:flex-start}\n.wf-order-head b{font-size:15px;min-width:0;overflow-wrap:anywhere;color:#49365b}\n.wf-profit{font-size:13px;font-weight:800;background:#e1f4e9;color:#256647;border-radius:10px;padding:7px 9px;white-space:normal;overflow-wrap:anywhere;text-align:right;max-width:53%}\n.wf-profit.loss{background:#ffe5eb;color:#9a3a56}\n.wf-customer{color:#6c577f;font-size:12px;margin:5px 0 9px;overflow-wrap:anywhere}\n.wf-costs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:7px 0}\n.wf-costs div{background:#f8f3fc;border-radius:9px;padding:7px;min-width:0;font-size:11px}\n.wf-costs strong{display:block;font-size:13px;margin-top:3px;overflow-wrap:anywhere}\n.wf-tags{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}\n.wf-tag{background:#f3edf9;color:#675078;padding:5px 8px;border-radius:8px;font-size:11px;overflow-wrap:anywhere}\n.wf-tag.good{background:#e2f4e9;color:#286d45}.wf-tag.warn{background:#fff1d2;color:#885e15}.wf-tag.bad{background:#fce4ec;color:#a23c55}\n.wf-note{font-size:12px;color:#765d87;margin:5px 0 8px;overflow-wrap:anywhere}\n.wf-wa-actions,.wf-manage-actions{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}\n.wf-wa-actions button,.wf-manage-actions button{font-size:11px;padding:7px 8px;border-radius:9px;min-height:32px}\n.wf-wa-actions button{background:#e7f6ef;color:#27714c;border:1px solid #b5dfc8}\n.wf-manage-actions button{flex:1;min-width:0}\n.wf-manage-actions button:disabled{opacity:.45;cursor:not-allowed}\n.wf-empty{border:1px dashed #e1d0ef;border-radius:15px;background:#fff;padding:24px;text-align:center;color:#806b91}\n#wfAllOrders{width:100%;padding:9px;margin-top:3px;font-size:12px}\n.wf-more{border:1px solid #e6d8f0;border-radius:15px;background:white;padding:12px;margin-top:12px}\n.wf-more summary{font-size:14px;cursor:pointer;color:#75479b;font-weight:700}\n.wf-more[open] summary{margin-bottom:10px}\n#wfMetaInfo{font-size:11px;color:#805721;background:#fff2d8;padding:8px;border-radius:9px;line-height:1.5}\n#wfMetaFields{padding:7px;background:#f8f3fc;border-radius:9px}\n.wf-personal #message:not(:empty){white-space:pre-wrap;overflow-wrap:anywhere}\n@media(max-width:350px){.wf-order-head b{font-size:13px}.wf-profit{font-size:11px}.wf-order{padding:10px}}\n";
+document.head.append(wfStyle);
+
+// Optional metadata supported by an additive SQL migration. Never overwrite old notes.
+let wfMetaAvailable=false,wfSchemaChecked=false;
+const wfMetaFields=document.createElement('div');
+wfMetaFields.id='wfMetaFields';
+wfMetaFields.className='grid full';
+wfMetaFields.hidden=true;
+wfMetaFields.innerHTML='<label>Garansi sampai (opsional)<input type="date" id="wfWarrantyField"></label><label>Screenshot login<select id="wfSSField"><option value="">Belum dicatat</option><option value="false" selected>Belum diterima</option><option value="true">Sudah diterima</option></select></label>';
+v13Expired.closest('label').after(wfMetaFields);
+function wfConfigureFields(available){
+  wfMetaAvailable=available;
+  wfMetaFields.hidden=!available;
+  for(const [el,name] of [[$('wfWarrantyField'),'garansi_sampai'],[$('wfSSField'),'ss_login']]){
+    if(available)el.name=name;else el.removeAttribute('name');
+    el.disabled=!available;
+  }
+  $('wfMetaInfo').hidden=available||local;
+}
+const wfOriginalLoad=load;
+load=async function(){
+  await wfOriginalLoad();
+  if(local){wfConfigureFields(true)}
+  else if(!wfSchemaChecked){
+    wfSchemaChecked=true;
+    try{
+      const {error}=await db.from('transaksi').select('garansi_sampai,ss_login').limit(1);
+      wfConfigureFields(!error);
+    }catch(e){wfConfigureFields(false)}
+  }
+  render();
+};
+const wfOriginalChange=change;
+change=async function(type,id,data,del=false){
+  if(type==='transaksi'&&data){
+    data={...data};
+    if(!wfMetaAvailable){delete data.garansi_sampai;delete data.ss_login}
+    else {
+      if('garansi_sampai' in data)data.garansi_sampai=data.garansi_sampai||null;
+      if('ss_login' in data)data.ss_login=data.ss_login===''||data.ss_login===null?null:data.ss_login===true||data.ss_login==='true';
+    }
+  }
+  return wfOriginalChange(type,id,data,del);
+};
+sale.addEventListener('submit',e=>{
+  if(wfMetaAvailable&&$('wfWarrantyField').value&&$('wfWarrantyField').value<sale.elements.tanggal.value){
+    e.preventDefault();e.stopImmediatePropagation();msg('Tanggal garansi tidak boleh sebelum tanggal order.');
+  }
+},true);
+
+function wfDate(value){
+  if(!value)return '—';
+  const d=new Date(String(value).slice(0,10)+'T00:00:00Z');
+  if(!Number.isFinite(d.getTime()))return '—';
+  return new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(d);
+}
+function wfDays(value){
+  if(!value)return null;
+  const n=Math.round((Date.parse(String(value).slice(0,10))-Date.parse(day()))/86400000);
+  return Number.isFinite(n)?n:null;
+}
+function wfTimeLeft(n){
+  return n===null?'Belum diatur':n<0?'Lewat '+Math.abs(n)+' hari':n===0?'Habis hari ini':n+' hari lagi';
+}
+function wfOrderCard(r){
+  const cost=Number(r.modal)*Number(r.jumlah),total=Number(r.harga_jual)*Number(r.jumlah),gain=total-cost;
+  const active=wfDays(r.expired),warranty=wfDays(r.garansi_sampai),renewed=rows.some(x=>String(x.repeat_of||'')===String(r.id));
+  const pay=r.status==='Lunas';
+  const status=renewed?'Order ulang':active===null?'Tanpa tanggal aktif':active<0?'Expired':active===0?'Habis hari ini':'Aktif';
+  const id=esc(r.id);
+  const ss=r.ss_login===true?'SS login diterima':r.ss_login===false?'SS login belum masuk':'SS login belum dicatat';
+  const ssClass=r.ss_login===true?'good':'warn';
+  return '<article class="entry wf-order"><div class="wf-order-head"><b>'+esc(r.aplikasi)+'</b><span class="wf-profit '+(gain<0?'loss':'')+'">'+(gain<0?'Rugi ':'Untung ')+rp(Math.abs(gain))+'</span></div><p class="wf-customer">♙ '+esc(r.pelanggan||'Tanpa nama')+' · '+esc(wfDate(r.tanggal))+(Number(r.jumlah)>1?' · '+esc(r.jumlah)+' unit':'')+'</p><div class="wf-costs"><div>Modal<strong>'+rp(cost)+'</strong></div><div>Harga jual<strong>'+rp(total)+'</strong></div></div><div class="wf-tags"><span class="wf-tag '+(renewed?'':active!==null&&active<0?'bad':active===0?'warn':active!==null?'good':'')+'">'+status+'</span><span class="wf-tag '+(pay?'good':'warn')+'">'+(pay?'Lunas':'Belum lunas')+'</span></div><div class="wf-tags"><span class="wf-tag '+(active!==null&&active<0?'bad':active===0?'warn':'')+'">◷ '+(r.expired?'Aktif s/d '+esc(wfDate(r.expired))+' · '+wfTimeLeft(active):'Masa aktif belum diatur')+'</span><span class="wf-tag '+(warranty!==null&&warranty<0?'bad':warranty===0?'warn':'')+'">◇ '+(r.garansi_sampai?'Garansi s/d '+esc(wfDate(r.garansi_sampai))+' · '+wfTimeLeft(warranty):'Garansi belum diatur')+'</span><span class="wf-tag '+ssClass+'">▣ '+ss+'</span></div>'+(r.catatan?'<p class="wf-note">Catatan: '+esc(r.catatan)+'</p>':'')+'<div class="wf-wa-actions"><button type="button" data-wfwa="ss" data-wfid="'+id+'">Chat Logout / SS</button><button type="button" data-wfwa="active" data-wfid="'+id+'">Chat masa aktif</button><button type="button" data-wfwa="warranty" data-wfid="'+id+'">Chat garansi</button></div><div class="wf-manage-actions"><button type="button" class="secondary" data-wfss="'+id+'" '+(!wfMetaAvailable?'disabled title="Aktifkan upgrade SQL terlebih dahulu"':'')+'>'+(r.ss_login===true?'Batalkan SS':'SS diterima')+'</button>'+(!pay?'<button type="button" data-paid="'+id+'">Lunaskan</button>':'')+'<button type="button" class="secondary" data-edit="'+id+'" data-type="transaksi">Edit</button><button type="button" class="danger" data-delete="'+id+'" data-type="transaksi">Hapus</button></div></article>';
+}
+const wfBaseEntry=entry;
+entry=function(r,type){return type==='transaksi'?wfOrderCard(r):wfBaseEntry(r,type)};
+function wfRenderDashboard(){
+  const a=filtered(rows),b=filtered(expenses);
+  const modal=a.reduce((s,r)=>s+Number(r.modal)*Number(r.jumlah),0);
+  const omzet=a.reduce((s,r)=>s+Number(r.harga_jual)*Number(r.jumlah),0);
+  const biaya=b.reduce((s,r)=>s+Number(r.nominal),0);
+  $('wfNet').textContent=rp(omzet-modal-biaya);
+  $('wfOmzet').textContent=rp(omzet);
+  $('wfModal').textContent=rp(modal);
+  $('wfBiaya').textContent=rp(biaya);
+  $('wfCount').textContent=String(a.length);
+  $('wfOrderCount').textContent=a.length>12?'12 dari '+a.length:a.length+' order';
+  $('wfOrders').innerHTML=a.length?a.slice().sort((x,y)=>String(y.tanggal).localeCompare(String(x.tanggal))).slice(0,12).map(wfOrderCard).join(''):'<div class="wf-empty">♡<p>Belum ada order pada periode ini.</p></div>';
+  $('wfAllOrders').hidden=a.length===0;
+  $('wfExpenses').innerHTML=b.length?b.slice().sort((x,y)=>String(y.tanggal).localeCompare(String(x.tanggal))).slice(0,5).map(r=>entry(r,'pengeluaran')).join(''):'<div class="wf-empty">Belum ada pengeluaran pada periode ini.</div>';
+}
+const wfOriginalRender=render;
+render=function(){wfOriginalRender();wfRenderDashboard()};
+$('month').onchange=render;
+$('search').oninput=render;
+
+document.addEventListener('click',async e=>{
+  const ssBtn=e.target.closest('[data-wfss]');
+  if(ssBtn){
+    if(!wfMetaAvailable)return;
+    const r=rows.find(x=>String(x.id)===ssBtn.dataset.wfss);
+    if(!r)return;
+    if(r.ss_login===true&&!confirm('Tandai SS login belum diterima?'))return;
+    ssBtn.disabled=true;
+    try{await change('transaksi',r.id,{ss_login:r.ss_login!==true});msg('Status screenshot login disimpan.')}
+    catch(err){msg('Gagal menyimpan SS: '+err.message);ssBtn.disabled=false}
+    return;
+  }
+  const btn=e.target.closest('[data-wfwa]');
+  if(!btn)return;
+  const r=rows.find(x=>String(x.id)===btn.dataset.wfid);
+  if(!r)return;
+  let phone=r.whatsapp||prompt('Nomor WhatsApp pelanggan (08… atau 62…)');
+  if(!phone)return;
+  phone=String(phone).replace(/\D/g,'');
+  if(phone.startsWith('0'))phone='62'+phone.slice(1);
+  if(!/^\d{8,15}$/.test(phone)){msg('Nomor WhatsApp tidak valid.');return}
+  const app=r.aplikasi;
+  let message='';
+  if(btn.dataset.wfwa==='ss')message='Hii kak, kalau akun '+app+' logout, chat admin yaa. Jangan lupa kirim screenshot login berhasil. Makasih kak!';
+  if(btn.dataset.wfwa==='active')message=r.expired?'Hii kak, masa aktif '+app+' sampai '+wfDate(r.expired)+' ('+wfTimeLeft(wfDays(r.expired))+'). Terima kasih yaa!':'Hii kak, mau cek masa aktif '+app+'? Chat admin yaa.';
+  if(btn.dataset.wfwa==='warranty')message=r.garansi_sampai?'Hii kak, garansi '+app+' sampai '+wfDate(r.garansi_sampai)+'. Kalau ada kendala, kirim screenshot dan detailnya yaa.':'Hii kak, kalau '+app+' ada kendala, boleh kirim screenshot dan detailnya untuk admin cek ketentuan garansi.';
+  window.open('https://wa.me/'+phone+'?text='+encodeURIComponent(message),'_blank','noopener,noreferrer');
+});
+wfRenderDashboard();
+
 $('connect').requestSubmit();
 </script></body></html>
+
